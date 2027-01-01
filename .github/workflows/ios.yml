@@ -41,9 +41,12 @@ jobs:
           print(sorted(l)[-1][2])" "$1"; }
           set -o pipefail
           for kind in iPhone iPad; do
-            xcodebuild test -project Rota.xcodeproj -scheme Rota -destination "id=$(pick "$([ $kind = iPhone ] && echo "iPhone 17e" || echo "iPad Pro 11")")" \
+            id=$(pick "$([ $kind = iPhone ] && echo "iPhone 17e" || echo "iPad Pro 11")")
+            # one device at a time, fully started, or the slow build machine times out by itself
+            xcrun simctl shutdown all; xcrun simctl bootstatus "$id" -b | tail -1
+            xcodebuild test -project Rota.xcodeproj -scheme Rota -destination "id=$id" \
               -resultBundlePath "$RUNNER_TEMP/$kind.xcresult" -derivedDataPath "$RUNNER_TEMP/dd" \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Test Case|ROTA-TIME|Executed|failed|TEST" || touch "$RUNNER_TEMP/failed"
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/$kind.log" | grep -E "error:|Test Case|ROTA-TIME|Executed|failed|TEST|encountered" || touch "$RUNNER_TEMP/failed"
           done
           test ! -e "$RUNNER_TEMP/failed"
       - name: Pictures
