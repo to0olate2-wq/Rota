@@ -50,9 +50,11 @@ final class RotaUITests: XCTestCase {
         let count = app.webViews.textFields["Number of people"].firstMatch
         wait(count)
         count.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "no keyboard")
+        Thread.sleep(forTimeInterval: 1) // a person cannot type before the keyboard has settled either
         count.typeText("4")
+        wait(app.webViews.textFields["Name of person 4"].firstMatch, 10, "four people after typing 4")
         let next = button("Next")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "no keyboard")
         shot("2-keyboard")
         XCTAssertTrue(next.isHittable, "the keyboard hides Next")
         XCTAssertLessThanOrEqual(next.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "the keyboard covers Next")
