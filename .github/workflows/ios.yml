@@ -36,13 +36,12 @@ jobs:
         run: |
           xcrun simctl list devices available
           pick() { xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          l=[(k.split('iOS-')[1].replace('-','.'),x['name'],x['udid']) for k,v in d.items() if 'iOS-' in k for x in v if x['name'].startswith(sys.argv[1])]
-          l.sort(key=lambda x:[int(n) for n in x[0].split('.')]); print(l[-1][2])" "$1"; }
+          import json,sys,re
+          l=[([int(n) for n in m[1].split('-')],x['name'],x['udid']) for k,v in json.load(sys.stdin)['devices'].items() if (m:=re.search(r'iOS-(\d+(?:-\d+)*)$',k)) for x in v if x['name'].startswith(sys.argv[1])]
+          print(sorted(l)[-1][2])" "$1"; }
           set -o pipefail
           for kind in iPhone iPad; do
-            xcodebuild test -project Rota.xcodeproj -scheme Rota -destination "id=$(pick $kind)" \
+            xcodebuild test -project Rota.xcodeproj -scheme Rota -destination "id=$(pick "$([ $kind = iPhone ] && echo "iPhone 17e" || echo "iPad Pro 11")")" \
               -resultBundlePath "$RUNNER_TEMP/$kind.xcresult" -derivedDataPath "$RUNNER_TEMP/dd" \
               CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Test Case|ROTA-TIME|Executed|failed|TEST" || touch "$RUNNER_TEMP/failed"
           done

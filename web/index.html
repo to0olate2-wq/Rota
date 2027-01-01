@@ -116,7 +116,7 @@ const mo = () => S.months[S.ym] ||= {};
 
 /* ---------- questions ---------- */
 const seg = (a, must, extra = '') => `<div class="seg" role="group"><button data-a="${a}" data-v="1" ${extra} aria-pressed="${!!must}">Must</button><button data-a="${a}" data-v="" ${extra} aria-pressed="${!must}">Try to</button></div>`;
-const rule = (k, text, max) => { const r = C.rules[k] || {}; return `<div class="rule"><label for="r-${k}">${text}</label><input id="r-${k}" data-rule="${k}" type="number" inputmode="numeric" min="0" max="${max}" value="${esc(r.v)}" placeholder="Any">${full(r.v) ? seg('must', r.must, `data-k="${k}"`) : ''}</div>`; };
+const rule = (k, text, max) => { const r = C.rules[k] || {}; return `<div class="rule"><label for="r-${k}">${text}</label><input id="r-${k}" data-rule="${k}" type="number" inputmode="numeric" min="0" max="${max}" value="${esc(r.v)}" placeholder="Any">${seg('must', r.must ?? true, `data-k="${k}"${full(r.v) ? '' : ' hidden'}`)}</div>`; };
 const opts = (list, v, first) => `<option value="">${first}</option>` + list.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('');
 const people = () => C.staff.map(s => [s.id, name(s.id)]);
 const groups = () => [['*', 'Everyone'], ...R.roles(C).map(q => ['r:' + q, 'All ' + q]), ...people()], shifts = () => C.shifts.map(s => [s.id, shName(s.id)]), wdays = () => WEEK.map(d => [d, LONG[d]]);
@@ -128,10 +128,11 @@ const whoName = (a, c) => a === '*' ? 'everyone' : String(a).startsWith('r:') ? 
 const PRI = { hours: 'Everyone close to their hours', fair: 'Nights and weekends shared equally', breaks: 'Longer breaks, fewer single days off', asks: 'Day-off requests and Try to rules' };
 const RT = { nightRow: 'nights in a row', nightMax: 'nights a month', offBefore: 'off before nights', offAfter: 'off after nights', rest: 'h rest', runMax: 'days in a row' };
 const ruleSum = ks => ks.filter(k => full(C.rules[k]?.v)).map(k => C.rules[k].v + ' ' + RT[k]).join(', ') || 'Skipped';
+const nameRows = () => C.staff.map((s, i) => `<div><input id="p-${s.id}" data-name="${s.id}" maxlength="40" value="${esc(s.name)}" placeholder="Staff ${i + 1}" aria-label="Name of person ${i + 1}"><input id="q-${s.id}" data-role="${s.id}" maxlength="20" list="roles" value="${esc(s.role)}" placeholder="Role" aria-label="Role of person ${i + 1}"><button data-a="drop" data-id="${s.id}" aria-label="Remove ${esc(name(s.id))}">&times;</button></div>`).join('');
 const Q = [
   { t: 'How many people are on the team?', s: 'Team', req: 1, help: 'Names and roles are optional. Anyone left blank is called Staff 1, Staff 2 and so on. Roles, such as Senior, let you set rules for a group.',
     body: () => `<div class="count"><button data-a="fewer" aria-label="One fewer">&minus;</button><input id="n" type="number" inputmode="numeric" min="1" max="60" aria-label="Number of people" value="${C.staff.length || ''}" placeholder="0"><button data-a="more" aria-label="One more">+</button></div>
-      <div class="names">${C.staff.map((s, i) => `<div><input id="p-${s.id}" data-name="${s.id}" maxlength="40" value="${esc(s.name)}" placeholder="Staff ${i + 1}" aria-label="Name of person ${i + 1}"><input id="q-${s.id}" data-role="${s.id}" maxlength="20" list="roles" value="${esc(s.role)}" placeholder="Role" aria-label="Role of person ${i + 1}"><button data-a="drop" data-id="${s.id}" aria-label="Remove ${esc(name(s.id))}">&times;</button></div>`).join('')}</div><datalist id="roles">${R.roles(C).map(q => `<option value="${esc(q)}">`).join('')}</datalist>`,
+      <div class="names" id="names">${nameRows()}</div><datalist id="roles">${R.roles(C).map(q => `<option value="${esc(q)}">`).join('')}</datalist>`,
     ok: () => C.staff.length ? '' : 'Enter how many people are on the team.', sum: () => pl(C.staff.length, 'person').replace('persons', 'people') },
   { t: 'Which shifts do you run?', s: 'Shifts', req: 1, help: 'Add each shift with its start and end time. The hours are worked out for you.',
     body: () => C.shifts.map((s, i) => `<div class="card"><div class="row"><input class="grow" style="width:auto" id="s-${s.id}" data-sf="name" data-id="${s.id}" maxlength="24" value="${esc(s.name)}" placeholder="Shift ${i + 1}, such as Morning" aria-label="Name of shift ${i + 1}"><button class="x" data-a="dropShift" data-id="${s.id}" aria-label="Remove shift ${i + 1}">&times;</button></div>
@@ -378,11 +379,12 @@ document.addEventListener('input', e => { const t = e.target, d = t.dataset, v =
     if ((d.sf === 'start' || d.sf === 'end') && ready(sh)) { $('#h-' + sh.id).textContent = R.hours(sh) + ' h'; if (!sh.nightSet) { sh.night = R.looksNight(sh); $('#k-' + sh.id).checked = sh.night; if (!sh.extraSet) sh.extra = !sh.night; } } }
   else if (d.every) { C.cover[d.every] = Array(7).fill(v); WEEK.forEach(q => $(`#c-${d.every}-${q}`).value = v); }
   else if (d.cover) { C.cover[d.cover][d.d] = v; $('#e-' + d.cover).value = C.cover[d.cover].every(q => q === v) ? v : ''; }
+  else if (t.id === 'n') { size(+v); $('#names').innerHTML = nameRows(); }
   else if (d.own) C.staff.find(s => s.id === d.own).hours = v; else if (t.id === 'hours') C.hours = v;
-  else if (d.rule) { const r = C.rules[d.rule] ||= { must: true }, had = full(r.v); r.v = v; if (had !== full(v)) { draw(true); const n = $('#r-' + d.rule); n.focus(); } }
+  else if (d.rule) { const r = C.rules[d.rule] ||= { must: true }, had = full(r.v); r.v = v; if (had !== full(v)) t.parentElement.querySelectorAll('.seg button').forEach(b => b.hidden = had); }
   else return; if ($('#err')) $('#err').textContent = ''; save(); });
 document.addEventListener('change', async e => { const t = e.target, d = t.dataset;
-  if (t.id === 'n') { size(+t.value); draw(true); } else if (t.id === 'who') { who = t.value; draw(true); } else if (t.id === 'fixed') { pick = t.value; draw(true); }
+  if (t.id === 'who') { who = t.value; draw(true); } else if (t.id === 'fixed') { pick = t.value; draw(true); }
   else if (t.id === 'addDay' && t.value) { const o = (mo().days ||= {})[t.value] = {}; C.shifts.forEach(s => o[s.id] = +C.cover[s.id][R.wday(S.ym, +t.value)] || 0); draw(true); }
   else if (d.sp) { C.special.find(c => c.id === d.id)[d.sp] = t.value; draw(true); }
   else if (t.id === 'file' && t.files[0]) { try { const o = JSON.parse(await t.files[0].text()); if (!Array.isArray(o.cfg?.staff) || !Array.isArray(o.cfg?.shifts) || !o.months) throw 0; S = { ...blank(), ...o }; C = S.cfg; hist = []; if (S.done) S.view = 'setup'; draw(); say('Backup restored.'); } catch { say('That file is not a rota backup.'); } } });
