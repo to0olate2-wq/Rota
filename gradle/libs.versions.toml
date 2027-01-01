@@ -1,5 +1,5 @@
 [versions]
-agp = "9.6.0"
+agp = "9.5.3"
 core = "1.16.0"
 testRunner = "1.6.2"
 testCore = "1.6.1"
