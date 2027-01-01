@@ -24,9 +24,16 @@ button.go{background:var(--solid);color:var(--on);border-color:var(--solid)}butt
 button.link{border:0;background:none;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html[data-old] body>:not(#old){display:none!important}
 </style>
 </head>
 <body>
+<script>
+if (!(window.CSS && CSS.supports && CSS.supports('color', 'light-dark(#fff, #000)'))) {
+  document.documentElement.setAttribute('data-old', '1');
+  document.write('<p id="old" style="background:#fff;color:#111;font:18px/1.5 sans-serif;margin:0;padding:32px 24px"><b>This phone needs an update first</b><br><br>Open the Play Store, search for <b>Android System WebView</b> and update it. Update <b>Chrome</b> too, then open Rota again. Your rotas are safe.</p>');
+}
+</script>
 <style>
 header{background:#0d0f11;color:#fff;padding:10px max(16px,4vw)}
 header>div{max-width:1100px;margin:auto;display:flex;align-items:center;gap:12px;min-height:36px}

@@ -74,7 +74,9 @@ jobs:
             adb shell am start -W -n app.falak.rota.trial/app.falak.rota.MainActivity
             sleep 12
             adb exec-out screencap -p > screen.png
-            adb logcat -d -s RotaTest Rota AndroidRuntime > log.txt
+            adb logcat -d -s RotaTest Rota AndroidRuntime TestRunner | tee log.txt
+            adb shell dumpsys package com.google.android.webview | grep versionName | head -1
+            echo SCREEN-START && base64 -w 0 screen.png && echo && echo SCREEN-END
       - uses: actions/upload-artifact@v7
         if: always()
         with:

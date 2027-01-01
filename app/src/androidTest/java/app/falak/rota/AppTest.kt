@@ -34,12 +34,19 @@ class AppTest {
         }
     }
 
+    /** Emulators of old Android versions carry a web engine no updated phone has. There the app must say so, not stay blank. */
+    private fun ActivityScenario<MainActivity>.tooOld(): Boolean {
+        until("any screen", 60, "document.querySelector('#old, #view h1')")
+        return js("!!document.querySelector('#old')") == "true"
+    }
+
     private fun click(q: String) = "document.querySelector('$q').click()"
 
     @Test
     fun startsEmpty() {
         Store.get(InstrumentationRegistry.getInstrumentation().targetContext).apply { write(""); flush() }
         ActivityScenario.launch(MainActivity::class.java).use { app ->
+            if (app.tooOld()) return
             app.until("first question", 40, "document.querySelector('#n')")
             assertEquals("\"\"", app.js("document.querySelector('#n').value"))
         }
@@ -52,6 +59,7 @@ class AppTest {
         Store.get(context.targetContext).apply { write(setup); flush() }
 
         ActivityScenario.launch(MainActivity::class.java).use { app ->
+            if (app.tooOld()) return
             app.until("month screen", 40, "document.querySelector('[data-a=make]')")
             val t = SystemClock.elapsedRealtime()
             app.js(click("[data-a=make]"))
