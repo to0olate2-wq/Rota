@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved">Saved</string>
+    <string name="not_saved">The file could not be saved</string>
+    <string name="send">Send rota</string>
+</resources>

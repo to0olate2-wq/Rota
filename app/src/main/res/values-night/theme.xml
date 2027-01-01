@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page follows this theme for light and dark. -->
+    <style name="Rota" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">#0D0F11</item>
+        <item name="android:navigationBarColor">#0D0F11</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <color name="page">#16191C</color>
+</resources>

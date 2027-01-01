@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rota maker</title>
+<meta name="claude:search" content="A staff duty rota app for phones. It starts empty, asks nine short questions about the team, shifts, cover, nights, hours, rules and priorities, then builds a fair monthly rota. It finds cover when someone is away, repairs a rota with few changes, suggests what to loosen when rules clash, and saves Excel, PDF or an image. Grey steel look with a colour for each shift. Also known as a roster generator, shift scheduler or duty planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Inter;src:url(lib/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}@font-face{font-family:'Inter Tight';src:url(lib/inter-tight.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#22272b);--ink:light-dark(#0d0f11,#f1f4f6);--soft:light-dark(#4b555d,#a9b4bc);--line:light-dark(#b9c2c9,#3b434a);--solid:light-dark(#0d0f11,#f1f4f6);--on:light-dark(#fff,#0d0f11);--red:light-dark(#c4160c,#ff6a5c);--off:light-dark(#eef1f3,#1b1f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.08;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(30px,8vw,42px)}h2{font-size:22px}h3{font-size:17px}p{margin:0}
+.soft{color:var(--soft)}.err{color:var(--red);font-weight:600}
+button,input,select{font:inherit;color:inherit}
+input,select{height:46px;width:100%;border:1.5px solid var(--line);border-radius:6px;background:var(--card);padding:0 12px}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
+input::placeholder{color:var(--soft);opacity:.85}
+button{min-height:46px;border:1.5px solid var(--line);border-radius:6px;background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
+button.go{background:var(--solid);color:var(--on);border-color:var(--solid)}button:disabled{opacity:.45}
+button.link{border:0;background:none;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#0d0f11;color:#fff;padding:10px max(16px,4vw)}
+header>div{max-width:1100px;margin:auto;display:flex;align-items:center;gap:12px;min-height:36px}
+header b{font:700 19px "Inter Tight",Inter,sans-serif;flex:1}
+#steps{display:flex;gap:4px;flex:1.4;max-width:340px}
+#steps i{flex:1;height:8px;border-radius:2px;background:#4b555d}#steps i.on{background:#fff}#steps i.now{background:#ff5a4d}
+main{flex:1;overflow-y:auto;padding:24px max(16px,4vw) 40px}
+main>div{max-width:760px;margin:auto;display:grid;gap:20px}main>div.wide{max-width:1500px}@media(min-width:900px){.grid .g th,.grid .g td{min-width:34px}}
+.card{background:var(--card);border-radius:8px;padding:16px;display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1 1 140px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.names{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}.names div{display:flex;gap:6px}.names div input:nth-child(2){flex:0 0 32%}.pri{display:flex;justify-content:space-between;align-items:center;gap:10px 14px;flex-wrap:wrap}.pri+.pri{border-top:1px solid var(--line);padding-top:14px}.pri .seg button{padding:0 11px}.seg button:not(:first-child):not(:last-child){border-right:0}.names button,.x{flex:none;width:46px;padding:0}
+.count{display:flex;gap:8px;max-width:300px}.count button{width:60px;font-size:24px;padding:0}.count input,.count button{height:60px}.count input{font:700 28px "Inter Tight",sans-serif;text-align:center}
+label.f{display:grid;gap:5px;font-weight:500;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.tick{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500;cursor:pointer}.tick input{width:24px;height:24px;flex:none;accent-color:var(--red)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:14px;font-weight:500}.week input{padding:0;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--solid);color:var(--on);border-color:var(--solid)}
+.seg{display:inline-flex;flex:none}.seg button{border-radius:0;padding:0 14px}.seg button:first-child{border-radius:6px 0 0 6px;border-right:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.rule{display:grid;grid-template-columns:1fr 76px;gap:6px 12px;align-items:center}.rule .seg{grid-column:1/-1}.rule input{text-align:center}
+.rule+.rule{border-top:1px solid var(--line);padding-top:14px}
+footer{background:var(--card);border-top:1px solid var(--line);padding:10px max(16px,4vw)}
+footer>div{max-width:760px;margin:auto;display:flex;gap:10px;align-items:center}footer .go{flex:1}
+footer .tab{flex:1;border:0;background:none;padding:0;color:var(--soft)}footer .tab[aria-current]{color:var(--ink);box-shadow:inset 0 -3px var(--red);border-radius:0}
+.set button{display:grid;text-align:left;width:100%;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.set{padding:0;gap:0;overflow:hidden}.set button:last-child{border:0}.set span{font-weight:400;color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal small{font-size:13px;color:var(--soft)}.cal button{padding:0;font-weight:500}
+.cal .L{background:#c9b2f5;color:#111;border-color:#c9b2f5}.cal .A{background:none;border:2.5px dashed var(--ink);font-weight:700}
+.note{border-left:0;background:var(--card);border-radius:8px;padding:14px 16px;display:grid;gap:8px}.note.bad{background:var(--red);color:light-dark(#fff,#1a0503)}
+.note ul{margin:0;padding-left:20px;max-height:230px;overflow:auto}.note summary{cursor:pointer;font-weight:600;min-height:28px}
+.grid{overflow-x:auto;border-radius:8px;background:var(--card)}
+.grid table{border-collapse:separate;border-spacing:0;font-size:14px}
+.grid th,.grid td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:center;height:42px;min-width:40px}
+.grid th:first-child{position:sticky;left:0;background:var(--card);z-index:1;min-width:104px;max-width:130px;text-align:left}
+.grid th:first-child button{width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid thead th{line-height:1.15;font-weight:600}.grid thead small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.grid tbody button{display:block;border:0;border-radius:0;width:100%;min-height:41px;padding:0 4px;color:inherit}.grid td button{background:var(--off)}.grid th button{background:none;padding:0 10px}.grid td button{height:42px}
+.grid .low{background:var(--red);color:light-dark(#fff,#1a0503);font-weight:700}.grid tfoot th{padding:0 10px;font-weight:500}
+.grid .flag{box-shadow:inset 0 0 0 3px var(--red)}.grid .lock{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.sum{width:100%;border-collapse:collapse;font-size:15px}.sum th,.sum td{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}.sum th:first-child,.sum td:first-child{text-align:left;overflow-wrap:anywhere}.sum thead{color:var(--soft);font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}.key b{display:inline-block;min-width:30px;padding:2px 6px;border-radius:3px;text-align:center;margin-right:6px}
+dialog{border:0;border-radius:10px;background:var(--card);color:var(--ink);width:min(420px,calc(100vw - 32px));padding:20px;max-height:88vh;overflow:auto}dialog::backdrop{background:#000a}
+dialog>div{display:grid;gap:12px}dialog .pick{display:grid;gap:8px}.opt{display:grid;grid-template-columns:44px 1fr;gap:2px 12px;text-align:left;padding:8px 12px 8px 8px;align-items:center}.opt b{grid-row:1/3;height:40px;border-radius:5px;display:grid;place-items:center;background:var(--off)}.opt small{font-size:14px;font-weight:400;color:var(--soft);line-height:1.35}.opt small.err{color:var(--red);font-weight:600}.opt span{line-height:1.25}
+.moves{display:grid;gap:0;max-height:44vh;overflow:auto;margin:0;padding:0;list-style:none}.moves li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.moves b{display:block}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:13px}.mini span{border-radius:4px;padding:3px 0 5px;background:var(--off)}.mini b{display:block;font-size:15px;min-height:22px}
+progress{width:100%;height:12px;accent-color:var(--red)}
+#toast{position:fixed;left:16px;right:16px;bottom:84px;margin:auto;max-width:420px;background:#0d0f11;color:#fff;border:1px solid #4b555d;border-radius:8px;padding:12px 16px;z-index:9}
+</style>
+<header><div><b id="top">Rota maker</b><div id="steps" aria-hidden="true"></div></div></header>
+<main id="main"><div id="view"></div></main>
+<footer><div id="bar"></div></footer>
+<dialog id="dlg"><div></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = q => document.querySelector(q), R = window.Rota, KEY = 'rota-v1';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const copy = o => JSON.parse(JSON.stringify(o)), uid = () => Math.random().toString(36).slice(2, 9);
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], WEEK = [1, 2, 3, 4, 5, 6, 0];
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const COL = ['#ffd23f', '#5cc3ee', '#ff9e6d', '#f3a1c4', '#7fd6c2', '#d8c49a'], NCOL = ['#2f3f9e', '#6b2d8f', '#1d5c6b'];
+const blank = () => ({ cfg: { staff: [], shifts: [], cover: {}, hours: '', rules: {}, special: [], focus: {}, weekend: [] }, months: {}, step: 0, view: 'ask', done: false, ym: '' });
+let S = blank(), canSave = true, hist = [], who = '', mode = 'leave', C, P, X, A;
+const nextYm = (ym, by) => { let [y, m] = ym.split('-').map(Number); m += by; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+const label = ym => { const [y, m] = ym.split('-'); return MON[m - 1] + ' ' + y; };
+const HOST = window.RotaHost, disk = { get: () => HOST ? HOST.load() : localStorage.getItem(KEY), set: t => { if (!HOST) localStorage.setItem(KEY, t); else if (!HOST.save(t)) throw 0; } };
+const save = () => { try { disk.set(JSON.stringify(S)); canSave = true; } catch { canSave = false; } window.claude?.hot?.snapshot?.(() => ({ S })); };
+const say = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => e.hidden = true, 4200); };
+const pl = (n, w) => n + ' ' + w + (+n === 1 ? '' : 's');
+const name = (id, c = C) => R.nm(c, id), shName = (id, c = C) => R.sname(c, id);
+const codes = c => { const seen = { LV: 1 }, o = {}; c.shifts.forEach((s, i) => { const t = (s.name || '').trim(), b = ((/^\d/.test(t) ? t.match(/^\d{1,2}/)[0] : (t.match(/\p{L}/u) || [''])[0]) || String(i + 1)).toUpperCase(); let k = b, j = 2; while (seen[k]) k = b + j++; seen[k] = 1; o[s.id] = k; }); return o; };
+const colours = c => { let a = 0, b = 0; const o = { L: ['#c9b2f5', '#111'] }; c.shifts.forEach(s => o[s.id] = s.night ? [NCOL[b++ % NCOL.length], '#fff'] : [COL[a++ % COL.length], '#111']); return o; };
+const paint = (o, v) => o[v] ? `style="background:${o[v][0]};color:${o[v][1]}"` : '';
+const full = v => v !== '' && v != null && +v >= 0;
+const ready = s => s.start && s.end && s.start !== s.end;
+const mo = () => S.months[S.ym] ||= {};
+
+/* ---------- questions ---------- */
+const seg = (a, must, extra = '') => `<div class="seg" role="group"><button data-a="${a}" data-v="1" ${extra} aria-pressed="${!!must}">Must</button><button data-a="${a}" data-v="" ${extra} aria-pressed="${!must}">Try to</button></div>`;
+const rule = (k, text, max) => { const r = C.rules[k] || {}; return `<div class="rule"><label for="r-${k}">${text}</label><input id="r-${k}" data-rule="${k}" type="number" inputmode="numeric" min="0" max="${max}" value="${esc(r.v)}" placeholder="Any">${full(r.v) ? seg('must', r.must, `data-k="${k}"`) : ''}</div>`; };
+const opts = (list, v, first) => `<option value="">${first}</option>` + list.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('');
+const people = () => C.staff.map(s => [s.id, name(s.id)]);
+const groups = () => [['*', 'Everyone'], ...R.roles(C).map(q => ['r:' + q, 'All ' + q]), ...people()], shifts = () => C.shifts.map(s => [s.id, shName(s.id)]), wdays = () => WEEK.map(d => [d, LONG[d]]);
+const SP = { pair: ['Two people never on the same shift', 'a b'], with: ['Someone works only beside another person', 'a b'], role: ['A shift always needs a certain role', 'shift role n'], day: ['Never works a weekday', 'who day'], shift: ['Never works a shift', 'who shift'], only: ['Works one shift only', 'who shift'], order: ['One shift never follows another the next day', 'shift shift2'], week: ['Most working days a week', 'who n'], free: ['Fewest days off a month', 'who dayAny n'], max: ['Most times on a shift a month', 'who shiftAny n'], min: ['Fewest times on a shift a month', 'who shiftAny n'] };
+const FIELD = { a: () => [people(), 'Person'], b: c => [people().filter(q => q[0] !== c.a), 'Other person'], who: () => [groups(), 'Who'], day: () => [wdays(), 'Weekday'], dayAny: () => [wdays(), 'Any day'], shift: c => [shifts(), c.type === 'order' ? 'After this shift' : 'Shift'], shift2: () => [shifts(), 'Never this one'], shiftAny: () => [shifts(), 'Any shift'], role: () => [R.roles(C).map(q => [q, q]), 'Role'] };
+const fkey = f => ({ who: 'a', dayAny: 'day', shiftAny: 'shift' })[f] || f, field = (c, f) => { const k = fkey(f); if (f === 'n') return `<label class="f">How many<input id="n-${c.id}" data-spn="${c.id}" type="number" inputmode="numeric" min="0" max="31" value="${esc(c.n)}" ></label>`; const [l, t] = FIELD[f](c); return `<select id="${k}-${c.id}" data-sp="${k}" data-id="${c.id}" aria-label="${t}">${opts(l, c[k], t)}</select>`; };
+const spDone = c => SP[c.type][1].split(' ').every(f => f.endsWith('Any') || full(c[fkey(f)]) || (f !== 'n' && c[fkey(f)] !== '' && c[fkey(f)] != null));
+const whoName = (a, c) => a === '*' ? 'everyone' : String(a).startsWith('r:') ? 'all ' + a.slice(2) : name(a, c), spText = (c, g = C) => { const w = whoName(c.a, g), h = c.shift ? shName(c.shift, g) : 'any shift', d = full(c.day) ? LONG[c.day] + 's' : 'days'; return { pair: `${w} never with ${whoName(c.b, g)}`, with: `${w} only beside ${whoName(c.b, g)}`, role: `${h} needs ${c.n} ${c.role}`, day: `${w} never on ${d}`, shift: `${w} never on ${h}`, only: `${w} only on ${h}`, order: `never ${c.shift2 && shName(c.shift2, g)} after ${h}`, week: `${w} at most ${c.n} days a week`, free: `${w} at least ${c.n} ${d} off`, max: `${w} at most ${c.n} on ${h}`, min: `${w} at least ${c.n} on ${h}` }[c.type]; };
+const PRI = { hours: 'Everyone close to their hours', fair: 'Nights and weekends shared equally', breaks: 'Longer breaks, fewer single days off', asks: 'Day-off requests and Try to rules' };
+const RT = { nightRow: 'nights in a row', nightMax: 'nights a month', offBefore: 'off before nights', offAfter: 'off after nights', rest: 'h rest', runMax: 'days in a row' };
+const ruleSum = ks => ks.filter(k => full(C.rules[k]?.v)).map(k => C.rules[k].v + ' ' + RT[k]).join(', ') || 'Skipped';
+const Q = [
+  { t: 'How many people are on the team?', s: 'Team', req: 1, help: 'Names and roles are optional. Anyone left blank is called Staff 1, Staff 2 and so on. Roles, such as Senior, let you set rules for a group.',
+    body: () => `<div class="count"><button data-a="fewer" aria-label="One fewer">&minus;</button><input id="n" type="number" inputmode="numeric" min="1" max="60" aria-label="Number of people" value="${C.staff.length || ''}" placeholder="0"><button data-a="more" aria-label="One more">+</button></div>
+      <div class="names">${C.staff.map((s, i) => `<div><input id="p-${s.id}" data-name="${s.id}" maxlength="40" value="${esc(s.name)}" placeholder="Staff ${i + 1}" aria-label="Name of person ${i + 1}"><input id="q-${s.id}" data-role="${s.id}" maxlength="20" list="roles" value="${esc(s.role)}" placeholder="Role" aria-label="Role of person ${i + 1}"><button data-a="drop" data-id="${s.id}" aria-label="Remove ${esc(name(s.id))}">&times;</button></div>`).join('')}</div><datalist id="roles">${R.roles(C).map(q => `<option value="${esc(q)}">`).join('')}</datalist>`,
+    ok: () => C.staff.length ? '' : 'Enter how many people are on the team.', sum: () => pl(C.staff.length, 'person').replace('persons', 'people') },
+  { t: 'Which shifts do you run?', s: 'Shifts', req: 1, help: 'Add each shift with its start and end time. The hours are worked out for you.',
+    body: () => C.shifts.map((s, i) => `<div class="card"><div class="row"><input class="grow" style="width:auto" id="s-${s.id}" data-sf="name" data-id="${s.id}" maxlength="24" value="${esc(s.name)}" placeholder="Shift ${i + 1}, such as Morning" aria-label="Name of shift ${i + 1}"><button class="x" data-a="dropShift" data-id="${s.id}" aria-label="Remove shift ${i + 1}">&times;</button></div>
+      <div class="two"><label class="f">Starts<input id="a-${s.id}" type="time" data-sf="start" data-id="${s.id}" value="${s.start}"></label><label class="f">Ends<input id="b-${s.id}" type="time" data-sf="end" data-id="${s.id}" value="${s.end}"></label></div>
+      <div class="row"><label class="tick grow"><input id="k-${s.id}" type="checkbox" data-sf="night" data-id="${s.id}" ${s.night ? 'checked' : ''}>This is a night shift</label><b id="h-${s.id}">${ready(s) ? R.hours(s) + ' h' : ''}</b></div></div>`).join('') + `<button data-a="addShift">Add ${C.shifts.length ? 'another' : 'a'} shift</button>`,
+    ok: () => !C.shifts.length ? 'Add at least one shift.' : C.shifts.every(ready) ? '' : 'Give every shift a start and an end time.', sum: () => C.shifts.map(s => shName(s.id) + ' ' + s.start + ' to ' + s.end).join(', ') },
+  { t: 'How many people does each shift need?', s: 'Cover', req: 1, help: 'Put 0 on days when a shift does not run.',
+    body: () => C.shifts.map(s => { const v = C.cover[s.id] ||= Array(7).fill(''); return `<div class="card"><div class="row"><h3 class="grow">${esc(shName(s.id))}</h3><label class="row" style="flex-wrap:nowrap;font-size:15px">Every day<input id="e-${s.id}" data-every="${s.id}" type="number" inputmode="numeric" min="0" max="60" style="width:64px;text-align:center" value="${v.every(q => q === v[0]) ? esc(v[0]) : ''}"></label></div>
+      <div class="week">${WEEK.map(d => `<label>${DAYS[d]}<input id="c-${s.id}-${d}" data-cover="${s.id}" data-d="${d}" type="number" inputmode="numeric" min="0" max="60" value="${esc(v[d])}"></label>`).join('')}</div>
+      <label class="tick"><input id="x-${s.id}" type="checkbox" data-sf="extra" data-id="${s.id}" ${s.extra ? 'checked' : ''}>Add more people here if they still have hours to work</label></div>`; }).join(''),
+    ok: () => !C.shifts.every(s => (C.cover[s.id] || []).length === 7 && C.cover[s.id].every(full)) ? 'Fill in every day, with 0 where a shift does not run.' : C.shifts.some(s => C.cover[s.id].some(v => +v > 0)) ? '' : 'At least one shift needs someone.',
+    sum: () => C.shifts.map(s => { const v = C.cover[s.id] || []; return shName(s.id) + ' ' + (v.every(q => q === v[0]) ? v[0] : Math.min(...v) + ' to ' + Math.max(...v)); }).join(', ') },
+  { t: 'Who works nights?', s: 'Nights', req: 1, help: 'Everyone not picked here will never be given a night shift.',
+    body: () => !C.shifts.some(s => s.night) ? '<div class="card"><p>None of your shifts is a night shift, so there is nothing to answer here.</p></div>' : `<div class="chips"><button data-a="nAll">Everyone</button><button data-a="nNone">Clear</button></div><div class="chips">${C.staff.map(s => `<button data-a="night" data-id="${s.id}" aria-pressed="${!!s.nights}">${esc(name(s.id))}</button>`).join('')}</div>`,
+    ok: () => { const need = C.shifts.some(s => s.night && (C.cover[s.id] || []).some(v => +v > 0)); return need && !C.staff.some(s => s.nights) ? 'Pick at least one person for nights.' : ''; },
+    sum: () => C.shifts.some(s => s.night) ? C.staff.filter(s => s.nights).length + ' of ' + C.staff.length : 'No night shifts' },
+  { t: 'How many hours should each person work a month?', s: 'Hours', req: 1, help: 'The rota gets as close to this as your shifts allow. Leave days lower the goal in proportion.',
+    body: () => `<label class="f" style="max-width:220px">Hours for everyone<input id="hours" type="number" inputmode="decimal" min="1" max="400" value="${esc(C.hours)}"></label><details class="card" ${C.staff.some(s => full(s.hours)) ? 'open' : ''}><summary><b>Different hours for someone</b></summary><div class="names" style="margin-top:12px">${C.staff.map(s => `<label class="f">${esc(name(s.id))}<input id="g-${s.id}" data-own="${s.id}" type="number" inputmode="decimal" min="0" max="400" value="${esc(s.hours)}" placeholder="Same as everyone"></label>`).join('')}</div></details>`,
+    ok: () => +C.hours > 0 ? '' : 'Enter the monthly hours.', sum: () => C.hours + ' h a month' },
+  { t: 'Any rules for nights?', s: 'Night rules', help: 'Fill in only what matters to you. A Must rule is never broken by choice. Try to means keep it when possible.',
+    body: () => `<div class="card">${rule('nightRow', 'Most nights in a row', 14) + rule('nightMax', 'Most nights in a month, per person', 31) + rule('offBefore', 'Days off before nights start', 6) + rule('offAfter', 'Days off after the last night', 6)}<p class="soft">A night counts on the day it starts. The morning it ends is the first day off.</p></div>`,
+    ok: () => '', sum: () => ruleSum(['nightRow', 'nightMax', 'offBefore', 'offAfter']) },
+  { t: 'Any rules for rest?', s: 'Rest rules', help: 'If you skip this, the app still avoids late finishes before early starts and more than 6 days in a row where it can.',
+    body: () => `<div class="card">${rule('rest', 'Fewest hours of rest between two shifts', 24) + rule('runMax', 'Most working days in a row', 31)}</div>`,
+    ok: () => '', sum: () => ruleSum(['rest', 'runMax']) },
+  { t: 'Any special conditions?', s: 'Special conditions', help: 'Add as many as you need, for one person, a role or everyone.',
+    body: () => C.special.map(c => `<div class="card"><div class="row"><select class="grow" style="width:auto" id="t-${c.id}" data-sp="type" data-id="${c.id}" aria-label="Kind of condition">${Object.keys(SP).map(k => `<option value="${k}" ${k === c.type ? 'selected' : ''}>${SP[k][0]}</option>`).join('')}</select><button class="x" data-a="dropSp" data-id="${c.id}" aria-label="Remove condition">&times;</button></div>
+      ${c.type === 'role' && !R.roles(C).length ? '<p class="err">Give people a role in the Team question first.</p>' : ''}<div class="two">${SP[c.type][1].split(' ').map(f => field(c, f)).join('')}</div>${seg('spMust', c.must, `data-id="${c.id}"`)}</div>`).join('') + '<button data-a="addSp">Add a condition</button>',
+    ok: () => C.special.every(spDone) ? '' : 'Finish or remove the condition that has a blank.', sum: () => C.special.length ? C.special.map(c => spText(c)).join('; ') : 'None' },
+  { t: 'What matters most to you?', s: 'Priorities', help: 'When not everything fits, the app gives way on the low ones first. Must rules always come before these.',
+    body: () => `<div class="card">${Object.keys(PRI).map(k => `<div class="pri"><span>${PRI[k]}</span><div class="seg" role="group" aria-label="${PRI[k]}">${['Low', 'Normal', 'High'].map((t, i) => `<button data-a="pri" data-k="${k}" data-v="${i + 1}" aria-pressed="${(+C.focus[k] || 2) === i + 1}">${t}</button>`).join('')}</div></div>`).join('')}</div>
+      <div class="card"><h3>Which days are your weekend?</h3><p class="soft">Work on these days is shared out fairly, month after month.</p><div class="chips">${WEEK.map(d => `<button data-a="wkd" data-v="${d}" aria-pressed="${C.weekend.includes(d)}">${DAYS[d]}</button>`).join('')}</div></div>`,
+    ok: () => '', sum: () => [Object.keys(PRI).filter(k => +C.focus[k] === 3).map(k => 'High: ' + PRI[k].toLowerCase()).join(', '), C.weekend.length ? 'Weekend ' + WEEK.filter(d => C.weekend.includes(d)).map(d => DAYS[d]).join(', ') : ''].filter(Boolean).join('. ') || 'Balanced' }
+];
+
+/* ---------- screens ---------- */
+function draw(keep) {
+  C = S.cfg; C.focus ||= {}; C.weekend ||= []; const y = $('#main').scrollTop, ask = S.view === 'ask';
+  $('#steps').innerHTML = ask && !S.done ? Q.map((q, i) => `<i class="${i === S.step ? 'now' : i < S.step ? 'on' : ''}"></i>`).join('') : '';
+  $('#top').textContent = ask || S.view === 'setup' ? 'Rota maker' : label(S.ym);
+  $('#view').className = S.view === 'rota' ? 'wide' : '';
+  $('#view').innerHTML = V[S.view]();
+  $('#bar').innerHTML = ask ? (S.done ? '<button data-a="toSetup">Cancel</button><button class="go" data-a="next">Save</button>' : `${S.step ? '<button data-a="back">Back</button>' : ''}<button class="go" data-a="next">${S.step === Q.length - 1 ? 'Finish setup' : Q[S.step].req ? 'Next' : 'Next or skip'}</button>`)
+    : [['month', 'Month'], ['rota', 'Rota'], ['setup', 'Setup']].map(([v, t]) => `<button class="tab" data-a="tab" data-v="${v}" ${S.view === v ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#main').scrollTop = keep ? y : 0; save();
+}
+const V = {
+  ask() { const q = Q[S.step]; return `<div style="display:grid;gap:8px"><p class="soft">Question ${S.step + 1} of ${Q.length}, ${q.req ? 'required' : 'optional'}</p><h1>${q.t}</h1><p class="soft">${q.help}</p></div>${q.body()}<p class="err" id="err" role="alert"></p>`; },
+  month() {
+    const m = mo(), D = R.days(S.ym), prev = R.prevYm(S.ym), id = C.staff.some(s => s.id === who) ? who : who = C.staff[0].id, lead = (R.wday(S.ym, 1) + 6) % 7;
+    if (!C.shifts.some(s => s.id === pick)) pick = C.shifts[0].id; const fx = m.fix?.[id] || {}, kc = codes(C), cc = colours(C);
+    const lv = m.leave?.[id] || [], ak = m.ask?.[id] || [], list = C.staff.filter(s => m.leave?.[s.id]?.length || m.ask?.[s.id]?.length || Object.keys(m.fix?.[s.id] || {}).length), warn = R.check(R.prep(C, S.ym, S.months));
+    return `<div class="row"><button class="x" data-a="ym" data-v="-1" aria-label="Month before">&lsaquo;</button><h1 class="grow" style="text-align:center;font-size:28px">${label(S.ym)}</h1><button class="x" data-a="ym" data-v="1" aria-label="Month after">&rsaquo;</button></div>
+    <p class="soft">${S.months[prev]?.x ? 'Continues from your ' + label(prev) + ' rota: night rest, days in a row and hours over or under carry on.' : 'No ' + label(prev) + ' rota is saved here, so check the first few days yourself against the end of that month.'}</p>
+    <div class="card"><h2>Leave and days off</h2><label class="f">Person<select id="who">${people().map(([a, b]) => `<option value="${a}" ${a === id ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    <div class="seg" role="group"><button data-a="mode" data-v="leave" aria-pressed="${mode === 'leave'}">On leave</button><button data-a="mode" data-v="ask" aria-pressed="${mode === 'ask'}">Wants off</button><button data-a="mode" data-v="fix" aria-pressed="${mode === 'fix'}">Fixed shift</button></div>${mode === 'fix' ? `<label class="f">Which shift<select id="fixed">${C.shifts.map(s => `<option value="${s.id}" ${s.id === pick ? 'selected' : ''}>${esc(shName(s.id))}</option>`).join('')}</select></label>` : ''}
+    <p class="soft">${mode === 'leave' ? 'Leave is always kept.' : mode === 'ask' ? 'Requests are kept when the rota allows.' : 'This person will work this shift on the days you tap.'} Tap a day to add or remove it.</p>
+    <div class="cal">${WEEK.map(d => `<small>${DAYS[d]}</small>`).join('')}${'<span></span>'.repeat(lead)}${Array.from({ length: D }, (_, i) => i + 1).map(d => `<button data-a="day" data-d="${d}" class="${lv.includes(d) ? 'L' : ak.includes(d) ? 'A' : ''}" ${fx[d] ? paint(cc, fx[d]) : ''} aria-label="${d}${fx[d] ? ', ' + esc(shName(fx[d])) : lv.includes(d) ? ', on leave' : ak.includes(d) ? ', wants off' : ''}">${d}${fx[d] ? ' ' + kc[fx[d]] : ''}</button>`).join('')}</div>
+    ${list.length ? `<div>${list.map(s => `<p><b>${esc(name(s.id))}</b> ${[m.leave?.[s.id]?.length && 'leave ' + spans(m.leave[s.id]), m.ask?.[s.id]?.length && 'wants off ' + spans(m.ask[s.id]), ...Object.entries(m.fix?.[s.id] || {}).map(([d, v]) => shName(v) + ' on ' + d).map(esc)].filter(Boolean).join('; ')}</p>`).join('')}</div>` : ''}</div>
+    <details class="card" ${Object.keys(m.days || {}).length ? 'open' : ''}><summary><b>Busy days and holidays</b></summary><div style="display:grid;gap:14px;margin-top:12px"><p class="soft">Change how many people are needed on one date.</p>
+    ${Object.keys(m.days || {}).map(d => `<div><div class="row"><b class="grow">${DAYS[R.wday(S.ym, +d)]} ${d}</b><button class="x" data-a="dropDay" data-d="${d}" aria-label="Remove day ${d}">&times;</button></div><div class="names" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${C.shifts.map(s => `<label class="f">${esc(shName(s.id))}<input id="h-${d}-${s.id}" data-hol="${s.id}" data-d="${d}" type="number" inputmode="numeric" min="0" max="60" value="${esc(m.days[d][s.id])}"></label>`).join('')}</div></div>`).join('')}
+    <select id="addDay" aria-label="Add a date"><option value="">Add a date</option>${Array.from({ length: D }, (_, i) => i + 1).filter(d => !m.days?.[d]).map(d => `<option value="${d}">${DAYS[R.wday(S.ym, d)]} ${d}</option>`).join('')}</select></div></details>
+    ${warn.length ? `<div class="note ${warn.some(w => w.stop) ? 'bad' : ''}"><h3>${warn.some(w => w.stop) ? 'This cannot fully work yet' : 'Worth knowing first'}</h3><ul>${warn.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul>${warn.some(w => w.stop) ? '<button data-a="advise" style="color:var(--ink)">Find a way that works</button>' : ''}</div>` : ''}
+    ${m.x ? `<div class="card"><h2>Something changed?</h2><p class="soft">Keep the rota you have and move only what must move. Days before this date stay as they are.</p><label class="row" style="flex-wrap:nowrap"><span class="grow">Start from day</span><input id="from" type="number" inputmode="numeric" min="1" max="${D}" value="${fromDay()}" style="width:80px;text-align:center"></label><button class="go" data-a="update">Update with few changes</button></div>` : ''}
+    <button class="${m.x ? '' : 'go'}" data-a="make" style="min-height:56px">${warn.some(w => w.stop) ? 'Make the closest rota anyway' : m.x ? 'Make a new version' : 'Make the rota'}</button>`;
+  },
+  rota() {
+    const m = mo(); if (!m.x) return `<h1>No rota for ${label(S.ym)} yet</h1><p class="soft">Add any leave on the Month screen, then make it.</p>${saved()}<button class="go" data-a="tab" data-v="month">Go to Month</button>`;
+    load(); const c = m.cfg, k = codes(c), col = colours(c), D = P.D, must = A.list.filter(v => v.must), soft = A.list.filter(v => !v.must), flag = {}; must.forEach(v => v.s != null && v.d > 0 && (flag[v.s + '-' + v.d] = 1));
+    const item = v => `<li>${line(v, c)}</li>`, stale = stamp(C, m) !== stamp(c, m, 1);
+    return `${must.length ? `<div class="note bad"><h2>${pl(must.length, 'rule')} broken</h2><ul>${must.map(item).join('')}</ul><div class="row" style="color:var(--ink)"><button class="grow" data-a="fix">Repair with few changes</button><button class="grow" data-a="advise">What would fix this?</button></div></div>` : `<div class="note"><h2>All must rules are met</h2></div>`}
+    ${soft.length ? `<details class="note"><summary>${pl(soft.length, 'preference')} not met</summary><ul>${soft.map(item).join('')}</ul></details>` : ''}
+    ${stale ? '<p class="err">Your setup or the month changed after this rota was made.</p><button data-a="tab" data-v="month">Update this rota</button>' : ''}
+    <div class="grid" id="grid"><table class="g"><thead><tr><th style="padding:0 10px">Name</th>${P.wd.map((w, d) => `<th scope="col">${d + 1}<small>${DAYS[w]}</small></th>`).join('')}</tr></thead>
+    <tbody>${c.staff.map((s, i) => `<tr><th scope="row"><button data-a="person" data-i="${i}">${esc(name(s.id, c))}</button></th>${m.x[s.id].map((v, d) => `<td><button data-a="cell" data-i="${i}" data-d="${d}" class="${flag[i + '-' + (d + 1)] ? 'flag ' : ''}${m.lock?.[s.id]?.[d] ? 'lock' : ''}" ${paint(col, v)} aria-label="${esc(name(s.id, c))}, day ${d + 1}, ${v === 'L' ? 'leave' : v ? esc(shName(v, c)) : 'off'}">${v === 'L' ? 'LV' : k[v] || ''}</button></td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot>${c.shifts.map(s => { const q = P.S.findIndex(z => z && z.id === s.id); return `<tr><th>${esc(shName(s.id, c))}</th>${A.C.map((r, d) => `<td class="${r[q] < P.req[d][q] ? 'low' : ''}">${r[q] || P.req[d][q] ? r[q] : ''}</td>`).join('')}</tr>`; }).join('')}</tfoot></table></div>
+    <div class="key">${c.shifts.map(s => `<span><b ${paint(col, s.id)}>${k[s.id]}</b>${esc(shName(s.id, c))} ${s.start} to ${s.end}</span>`).join('')}<span><b ${paint(col, 'L')}>LV</b>Leave</span></div>
+    <p class="soft">Tap a day to change it or find cover. Each choice shows what it would break. Your changes are underlined and are kept. Tap a name for one person, or to mark them away.</p>
+    <div class="row"><button class="go grow" data-a="make">Make another version</button><button data-a="undo" ${hist.length ? '' : 'disabled'}>Undo</button></div>
+    <div class="card"><h2>Save or send</h2><div class="row"><button class="grow" data-a="xlsx">Excel</button><button class="grow" data-a="pdf">PDF</button><button class="grow" data-a="png">Image</button></div></div>
+    <div class="card"><h2>Hours and nights</h2><table class="sum"><thead><tr><th>Name</th><th>Hours</th><th>Nights</th>${c.weekend?.length ? '<th>Weekend</th>' : ''}<th>Off</th></tr></thead><tbody>${c.staff.map((s, i) => { const t = A.stats[i]; return `<tr><td>${esc(name(s.id, c))}</td><td class="${Math.abs(t.hours - t.goal) > P.avg ? 'err' : ''}">${t.hours} of ${t.goal}</td><td>${t.nights}</td>${c.weekend?.length ? `<td>${t.weekend}</td>` : ''}<td>${t.off}</td></tr>`; }).join('')}</tbody></table></div>${saved()}`;
+  },
+  setup() { return `<h1>Setup</h1><p class="soft">Tap an answer to change it. Rotas you already made stay as they are until you update them.</p><div class="card set">${Q.map((q, i) => `<button data-a="edit" data-i="${i}">${q.s}<span>${esc(q.sum())}</span></button>`).join('')}</div>
+    <div class="card"><h2>Backup</h2><p class="soft">${canSave ? 'Everything is kept on this device only, and nothing is sent anywhere. Save a backup to move it to another phone or to be safe.' : 'This device is not letting the app save. Save a backup before you close it.'}</p><div class="row"><button class="grow" data-a="backup">Save backup</button><button class="grow" data-a="restore">Restore backup</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <button class="link err" data-a="wipe">Clear everything and start again</button>`; }
+};
+const spans = a => { const s = [...a].sort((x, y) => x - y), o = []; s.forEach(d => { const l = o[o.length - 1]; if (l && l[1] === d - 1) l[1] = d; else o.push([d, d]); }); return o.map(([a, b]) => a === b ? a : a + ' to ' + b).join(', '); };
+const saved = () => { const l = Object.keys(S.months).filter(k => S.months[k].x).sort(); return l.length > 1 || (l.length && !S.months[S.ym]?.x) ? `<div class="card"><h2>Saved rotas</h2><div class="chips">${l.map(k => `<button data-a="open" data-v="${k}" aria-pressed="${k === S.ym}">${label(k)}</button>`).join('')}</div></div>` : ''; };
+function load() { const m = mo(); P = R.prep(m.cfg, S.ym, S.months); X = R.unpack(P, m.x); A = R.audit(P, X); }
+
+/* ---------- making and editing ---------- */
+const modal = html => { $('#dlg>div').innerHTML = html; if (!$('#dlg').open) $('#dlg').showModal(); };
+const shut = () => $('#dlg').close();
+let busy = false, pick = '';
+const stamp = (c, m, old) => JSON.stringify(old ? [c, m.asked || []] : [c, [m.leave, m.ask, m.fix, m.days].map(q => tidyMap(q))]);
+const tidyMap = o => { const r = {}; Object.keys(o || {}).sort().forEach(k => { const v = Array.isArray(o[k]) ? [...o[k]].sort((a, b) => a - b) : o[k]; if (Array.isArray(v) ? v.length : Object.keys(v || {}).length) r[k] = v; }); return r; };
+const fromDay = () => { const t = new Date(), y = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); return y === S.ym ? t.getDate() : 1; };
+const keepOld = () => { const m = mo(); if (m.x) { hist.push([S.ym, copy(m)]); if (hist.length > 40) hist.shift(); } };
+function commit(m, cfg, p, Y) { m.x = R.pack(p, Y); m.cfg = cfg; m.goal = {}; cfg.staff.forEach((s, i) => m.goal[s.id] = p.goal[i]); m.fair = R.fairness(p, R.audit(p, Y)); m.asked = copy([m.leave, m.ask, m.fix, m.days].map(tidyMap)); }
+async function working(title, text, job) {
+  if (busy) return; busy = true; modal(`<h2>${title}</h2><p class="soft">${text}</p><progress id="pg" max="1" value="0"></progress>`); let out;
+  try { out = await job(f => { const g = $('#pg'); if (g) g.value = f; }); } catch (e) { say('That did not work: ' + e.message); } busy = false; shut(); return out;
+}
+const make = () => working('Making your rota', 'Comparing many arrangements to find a fair one.', async go => { const cfg = copy(C), p = R.prep(cfg, S.ym, S.months), w = await R.solve(p, { progress: (f, t) => go(t ? .7 + .3 * f : f) }); keepOld(); commit(mo(), cfg, p, w.X); S.view = 'rota'; }).then(() => draw());
+
+/* A suggested set of moves, shown before anything changes */
+let plan = null;
+async function propose(cfg, edit, from, title, mustHelp) {
+  const m = copy(mo()); edit?.(m); const ms = { ...S.months, [S.ym]: m }, p0 = R.prep(cfg, S.ym, ms), X0 = R.unpack(p0, m.x), was = R.audit(p0, X0).list.filter(v => v.must).length;
+  const hard = A => A.list.filter(v => v.must).length, own = Object.values(m.lock || {}).reduce((a, l) => a + Object.keys(l).filter(d => +d >= from - 1).length, 0); let freed = false;
+  const f = await working('Looking for the smallest change', 'Keeping everyone where they are as far as possible.', async go => {
+    const a = await R.repair(cfg, S.ym, ms, X0, from, { progress: (q, t) => go((t ? .7 + .3 * q : q) * .6) }); if (!hard(a.A) || !own) return a;
+    const m2 = copy(m); Object.values(m2.lock).forEach(l => Object.keys(l).forEach(d => { if (+d >= from - 1) delete l[d]; }));
+    const b = await R.repair(cfg, S.ym, { ...ms, [S.ym]: m2 }, X0, from, { progress: q => go(.6 + .4 * q) }); if (hard(b.A) < hard(a.A)) { freed = true; m.lock = m2.lock; return b; } return a; }); if (!f) return;
+  const left = f.A.list.filter(v => v.must), stuck = was > 0 && left.length >= was && mustHelp;
+  if (stuck) return modal(`<h2>No better arrangement found</h2><p>${pl(was, 'must rule')} cannot all be met by moving people from day ${from} on.</p><p class="err">${left.slice(0, 4).map(v => line(v, cfg)).join('<br>')}</p><button class="go" data-a="advise">See what would fix it</button><button data-a="shut">Close</button>`);
+  const cell = (s, d, v) => f.P.leave[s][d - 1] ? 'Leave' : v ? esc(shName(f.P.S[v].id, cfg)) : 'Off';
+  plan = { m, cfg, f }; modal(`<h2>${title}</h2><p class="soft">${f.changes.length ? pl(f.changes.length, 'change') + '. ' : 'Nothing needs to move. '}${left.length ? pl(left.length, 'must rule') + ' still broken, from ' + was + ' before.' : 'Every must rule is met.'}</p>
+    ${left.length ? `<p class="err">${left.slice(0, 3).map(v => line(v, cfg)).join('<br>')}</p>` : ''}${freed ? '<p><b>This gives up some changes you made by hand</b>, because they were what broke the rules.</p>' : ''}<ul class="moves">${f.changes.map(c => `<li><span>${DAYS[f.P.wd[c.d - 1]]} ${c.d}</span><span><b>${esc(name(cfg.staff[c.s].id, cfg))}</b>${c.a ? esc(shName(f.P.S[c.a].id, cfg)) : 'Off'} to ${cell(c.s, c.d, c.b)}</span></li>`).join('')}</ul>
+    <div class="row"><button class="grow" data-a="shut">Keep as it was</button><button class="go grow" data-a="accept">Use these changes</button></div>`);
+}
+const line = (v, c) => (v.d > 0 ? 'Day ' + v.d + ': ' : '') + (v.s != null ? esc(name(c.staff[v.s].id, c)) + ': ' : '') + esc(v.msg);
+async function advise() {
+  const a = await working('Checking what would work', 'Trying your rules one change at a time.', go => R.advise(copy(C), S.ym, S.months, { progress: go })); if (!a) return;
+  const t = q => q.cond ? 'Change from Must to Try to: ' + esc(spText(C.special.find(c => c.id === q.cond))) : esc(q.text); plan = { ideas: a.list };
+  modal(!a.base ? '<h2>Your rules do fit this month</h2><p>A new version can meet every must rule.</p><div class="row"><button class="grow" data-a="shut">Close</button><button class="go grow" data-a="make">Make it</button></div>' : `<h2>${a.list.length ? 'What would help' : 'No single change is enough'}</h2><p class="soft">${a.list.length ? 'Each one was tried on ' + label(S.ym) + '.' : 'Try lowering how many people a shift needs, or adding people.'}</p><div class="pick">${a.list.map((q, i) => `<div class="card" style="background:var(--off);padding:12px"><b>${t(q)}</b><span class="soft">${q.left ? 'Leaves ' + pl(q.left, 'rule') + ' broken, from ' + a.base + '.' : 'Everything fits.'}</span>${q.person ? '' : `<button data-a="use" data-i="${i}">Use this and make the rota</button>`}</div>`).join('')}</div><button data-a="shut">Close</button>`);
+}
+function setCells(list, away) { // list: [person, day, value]
+  const m = mo(), g = $('#grid').scrollLeft; keepOld();
+  for (const [i, d, v] of list) { const id = m.cfg.staff[i].id, was = m.x[id][d]; m.x[id][d] = v;
+    if (v === 'L' || was === 'L') { m.leave ||= {}; const l = new Set(m.leave[id] || []); v === 'L' ? l.add(d + 1) : l.delete(d + 1); m.leave[id] = [...l]; }
+    if (m.fix?.[id]?.[d + 1]) delete m.fix[id][d + 1];
+    ((m.lock ||= {})[id] ||= {})[d] = 1; if (v === 'L') delete m.lock[id][d]; }
+  const p = R.prep(m.cfg, S.ym, S.months); m.fair = R.fairness(p, R.audit(p, R.unpack(p, m.x))); m.asked = copy([m.leave, m.ask, m.fix, m.days].map(tidyMap)); shut(); draw(true); $('#grid').scrollLeft = g;
+}
+const effect = (w, i) => w.must ? ['err', 'Breaks: ' + w.fresh.filter(v => v.must).slice(0, 2).map(v => line(v.s === i ? { ...v, s: null } : v, mo().cfg)).join('; ') + (w.must > 2 ? ' and ' + (w.must - 2) + ' more' : '')] : ['', [w.gone?.some(v => v.must) ? 'Solves ' + pl(w.gone.filter(v => v.must).length, 'problem') : 'Breaks no must rule', w.soft && pl(w.soft, 'preference') + ' missed', w.B && w.B.stats[i].hours + ' of ' + w.B.stats[i].goal + ' h'].filter(Boolean).join(', ')];
+function cellSheet(i, d) {
+  const m = mo(), c = m.cfg, id = c.staff[i].id, now = m.x[id][d], col = colours(c), k = codes(c);
+  const row = (v, t) => { const q = v === 'L' ? ['', 'Marks the day as leave'] : effect(R.whatIf(P, X, [[i, d, v ? P.S.findIndex(z => z && z.id === v) : 0]], A), i); return `<button class="opt" data-a="put" data-i="${i}" data-d="${d}" data-v="${v}"><b ${paint(col, v)}>${v === 'L' ? 'LV' : k[v] || ''}</b><span>${esc(t)}</span><small class="${q[0]}">${q[1]}</small></button>`; };
+  modal(`<h2>${esc(name(id, c))}</h2><p class="soft">${LONG[P.wd[d]]} ${d + 1} ${label(S.ym)}, now ${now === 'L' ? 'on leave' : now ? esc(shName(now, c)) : 'off'}</p>${now && now !== 'L' ? `<button class="go" data-a="cover" data-i="${i}" data-d="${d}">Cannot work this day: find cover</button>` : ''}<div class="pick">${[...c.shifts.filter(s => P.runs[d][P.S.findIndex(z => z && z.id === s.id)]).map(s => [s.id, shName(s.id, c)]), ['', 'Off'], ['L', 'Leave']].filter(q => q[0] !== now).map(q => row(...q)).join('')}</div><button data-a="shut">Cancel</button>`);
+}
+function coverSheet(i, d) {
+  const c = mo().cfg, o = R.cover(P, X, i, d), col = colours(c), k = codes(c), v = mo().x[c.staff[i].id][d];
+  const clean = !o.short || o.list.some(q => !q.must), many = `<button class="${clean ? '' : 'go'}" data-a="away" data-i="${i}" data-d="${d}">${clean ? 'Rearrange several people instead' : 'Rearrange several people'}</button>`;
+  modal(`<h2>Cover for ${esc(name(c.staff[i].id, c))}</h2><p class="soft">${esc(shName(v, c))}, ${LONG[P.wd[d]]} ${d + 1}. ${o.short ? clean ? 'Best choice first.' : 'Nobody can step in without breaking a rule, so moving a few people is the better way.' : 'There are still enough people without them, so cover is optional.'}</p>${clean ? '' : many}
+    <div class="pick">${!o.short ? `<button class="opt" data-a="put" data-i="${i}" data-d="${d}" data-v="L"><b>LV</b><span>No cover needed</span><small>Only marks them as away</small></button>` : ''}${o.list.slice(0, clean ? 5 : 3).map(q => { const e = effect({ ...q, gone: [] }, q.t); return `<button class="opt" data-a="takes" data-i="${i}" data-t="${q.t}" data-d="${d}" data-v="${v}"><b ${paint(col, v)}>${k[v]}</b><span>${esc(name(c.staff[q.t].id, c))}, ${q.from ? 'moves from ' + esc(shName(P.S[q.from].id, c)) : 'is off'}</span><small class="${e[0]}">${e[1]}, ${q.hours} of ${q.goal} h</small></button>`; }).join('') || '<p>Nobody can simply step in.</p>'}</div>
+    ${clean ? many : ''}<button data-a="shut">Cancel</button>`);
+}
+const sheet = i => { const m = mo(), c = m.cfg, s = c.staff[i], col = colours(c), k = codes(c), t = A.stats[i], lead = (P.wd[0] + 6) % 7;
+  modal(`<h2>${esc(name(s.id, c))}</h2><p class="soft">${label(S.ym)}: ${t.hours} h, ${pl(t.nights, 'night')}, ${pl(t.off, 'day')} off</p><div class="mini">${WEEK.map(d => `<div>${DAYS[d]}</div>`).join('')}${'<i></i>'.repeat(lead)}${m.x[s.id].map((v, d) => `<span ${paint(col, v)}>${d + 1}<b>${v === 'L' ? 'LV' : k[v] || ''}</b></span>`).join('')}</div><details><summary><b>Away for some days</b></summary><div class="two" style="margin-top:10px"><label class="f">First day<input id="aw1" type="number" inputmode="numeric" min="1" max="${P.D}" value="${Math.min(P.D, fromDay())}"></label><label class="f">Last day<input id="aw2" type="number" inputmode="numeric" min="1" max="${P.D}"></label></div><button data-a="awayRange" data-i="${i}" style="width:100%;margin-top:10px">Mark away and find cover</button></details><div class="row"><button class="grow" data-a="copyOne" data-i="${i}">Copy as text</button><button class="go grow" data-a="shut">Close</button></div>`); };
+const oneText = i => { const m = mo(), c = m.cfg, s = c.staff[i]; return name(s.id, c) + ', ' + label(S.ym) + '\n' + m.x[s.id].map((v, d) => { const q = c.shifts.find(z => z.id === v); return DAYS[P.wd[d]] + ' ' + (d + 1) + ': ' + (v === 'L' ? 'Leave' : q ? shName(v, c) + ' ' + q.start + ' to ' + q.end : 'Off'); }).join('\n'); };
+
+/* ---------- files ---------- */
+const lib = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('no connection')); document.head.append(s); });
+const b64 = async d => { const u = new Uint8Array(await (d instanceof Blob ? d : new Blob([d])).arrayBuffer()); let o = ''; for (let i = 0; i < u.length; i += 32768) o += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(o); };
+let out = null;
+async function give(filename, data) {
+  if (HOST) { out = [filename, await b64(data)]; return modal(`<h2>${esc(filename)}</h2><div class="row"><button class="grow" data-a="host" data-v="save">Save to device</button><button class="go grow" data-a="host" data-v="send">Send</button></div><button data-a="shut">Cancel</button>`); }
+  if (window.claude?.use) {
+    const d = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(r, 8000, null))]);
+    if (!d) return say('This view cannot save files. Open the page in your browser and try again.');
+    try { await d.save({ filename, data }); say('Saved ' + filename); } catch (e) { if (e.code !== 'declined') say(e.code === 'host_unavailable' ? 'This version of the Claude app cannot save files. Open the page in your browser and try again.' : 'The file was not saved. Try again.'); }
+  } else { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }
+}
+const file = ext => 'Rota ' + label(S.ym) + '.' + ext;
+function picture() {
+  load(); const m = mo(), c = m.cfg, k = codes(c), col = colours(c), D = P.D, n = c.staff.length, NW = 190, W = 44, SW = 66, RH = 40, top = 74, w = 40 + NW + D * W + 3 * SW, h = top + 48 + (n + c.shifts.length) * RH + 80, z = Math.min(2, 4000 / w);
+  const cv = document.createElement('canvas'); cv.width = w * z; cv.height = h * z; const g = cv.getContext('2d'); g.scale(z, z); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
+  const tx = (t, x, y, o = {}) => { g.fillStyle = o.c || '#111'; g.font = (o.w || 500) + ' ' + (o.s || 15) + 'px Inter,system-ui,sans-serif'; g.textAlign = o.a || 'center'; g.fillText(t, x, y, o.m); }, box = (x, y, a, b, f) => { if (f) { g.fillStyle = f; g.fillRect(x, y, a, b); } g.strokeStyle = '#c3cbd1'; g.strokeRect(x, y, a, b); };
+  tx('Rota, ' + label(S.ym), 20, 40, { s: 28, w: 700, a: 'left' }); let y = top; const x0 = 20 + NW;
+  box(20, y, NW, 48, '#e6eaed'); tx('Name', 32, y + 24, { a: 'left', w: 600 });
+  P.wd.forEach((q, d) => { box(x0 + d * W, y, W, 48, '#e6eaed'); tx(d + 1, x0 + d * W + W / 2, y + 16, { w: 700 }); tx(DAYS[q], x0 + d * W + W / 2, y + 35, { s: 13 }); });
+  ['Hours', 'Nights', 'Off'].forEach((t, j) => { box(x0 + D * W + j * SW, y, SW, 48, '#e6eaed'); tx(t, x0 + D * W + j * SW + SW / 2, y + 24, { w: 600 }); }); y += 48;
+  c.staff.forEach((s, i) => { box(20, y, NW, RH); tx(name(s.id, c), 32, y + RH / 2, { a: 'left', w: 600, m: NW - 20 }); m.x[s.id].forEach((v, d) => { box(x0 + d * W, y, W, RH, col[v]?.[0] || '#f6f7f8'); if (v) tx(v === 'L' ? 'LV' : k[v] || '', x0 + d * W + W / 2, y + RH / 2, { w: 700, c: col[v]?.[1] }); }); const t = A.stats[i]; [t.hours, t.nights, t.off].forEach((v, j) => { box(x0 + D * W + j * SW, y, SW, RH); tx(v, x0 + D * W + j * SW + SW / 2, y + RH / 2); }); y += RH; });
+  c.shifts.forEach(s => { const q = P.S.findIndex(r => r && r.id === s.id); box(20, y, NW, RH, '#f1f3f5'); tx(shName(s.id, c) + ' on duty', 32, y + RH / 2, { a: 'left', m: NW - 20 }); A.C.forEach((r, d) => { const low = r[q] < P.req[d][q]; box(x0 + d * W, y, W, RH, low ? '#c4160c' : '#f1f3f5'); tx(r[q] || (low ? 0 : ''), x0 + d * W + W / 2, y + RH / 2, { c: low ? '#fff' : '#111' }); }); y += RH; });
+  let x = 20; y += 36; [...c.shifts.map(s => [k[s.id], shName(s.id, c) + ' ' + s.start + ' to ' + s.end, col[s.id]]), ['LV', 'Leave', col.L]].forEach(([a, b, q]) => { g.font = '500 15px Inter,system-ui,sans-serif'; const l = g.measureText(b).width; if (x + 60 + l > w) return; box(x, y - 14, 40, 28, q[0]); tx(a, x + 20, y, { w: 700, c: q[1] }); tx(b, x + 50, y, { a: 'left' }); x += 74 + l; });
+  return cv;
+}
+const blob = (cv, t, q) => new Promise(r => cv.toBlob(r, t, q));
+async function pdf() {
+  const cv = picture(); if (!window.jspdf) await lib('lib/jspdf.umd.min.js');
+  const d = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }), f = Math.min(281 / cv.width, 194 / cv.height);
+  d.addImage(cv.toDataURL('image/jpeg', .93), 'JPEG', 8, 8, cv.width * f, cv.height * f); await give(file('pdf'), d.output('blob'));
+}
+async function excel() {
+  load(); if (!window.ExcelJS) await lib('lib/exceljs.min.js');
+  const m = mo(), c = m.cfg, k = codes(c), col = colours(c), D = P.D, n = c.staff.length, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(label(S.ym), { views: [{ state: 'frozen', xSplit: 1, ySplit: 3, showGridLines: false }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const side = { style: 'thin', color: { argb: 'FFC3CBD1' } }, bd = { top: side, left: side, bottom: side, right: side }, mid = { horizontal: 'center', vertical: 'middle' }, fl = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + h.slice(1).toUpperCase().padEnd(6, '1') } });
+  const put = (r, q, v, o = {}) => { const e = ws.getCell(r, q); e.value = v; e.border = bd; e.alignment = q === 1 ? { vertical: 'middle' } : mid; e.font = { name: 'Arial', size: 10, bold: !!o.b, color: { argb: 'FF' + (o.c === '#fff' ? 'FFFFFF' : '111111') } }; if (o.f) e.fill = fl(o.f); return e; };
+  ws.getCell(1, 1).value = 'Rota, ' + label(S.ym); ws.getCell(1, 1).font = { name: 'Arial', size: 16, bold: true }; ws.getRow(1).height = 26;
+  put(2, 1, '', { f: '#e6eaed' }); put(3, 1, 'Name', { b: 1, f: '#e6eaed' }); P.wd.forEach((w, d) => { put(2, d + 2, DAYS[w], { f: '#e6eaed' }); put(3, d + 2, d + 1, { b: 1, f: '#e6eaed' }); });
+  ['Hours', 'Goal', 'Nights', 'Off', 'Leave'].forEach((t, j) => { put(2, D + 2 + j, '', { f: '#e6eaed' }); put(3, D + 2 + j, t, { b: 1, f: '#e6eaed' }); });
+  const key = 4 + n + c.shifts.length + 2, kr = s => c.shifts.findIndex(z => z.id === s.id) + key, L = q => ws.getColumn(q).letter, last = L(D + 1);
+  c.staff.forEach((s, i) => { const r = 4 + i, rg = `B${r}:${last}${r}`, t = A.stats[i]; ws.getRow(r).height = 20; put(r, 1, name(s.id, c), { b: 1 }); m.x[s.id].forEach((v, d) => put(r, d + 2, v === 'L' ? 'LV' : k[v] || '', { b: 1, f: col[v]?.[0] || '#f6f7f8', c: col[v]?.[1] }));
+    const nn = c.shifts.filter(z => z.night), a = `$A$${key}:$A$${key + c.shifts.length - 1}`, b = a.replace(/A/g, 'E'), lv = m.x[s.id].filter(v => v === 'L').length;
+    put(r, D + 2, { formula: `SUMPRODUCT(COUNTIF(${rg},${a}),${b})`, result: t.hours }); put(r, D + 3, t.goal); put(r, D + 4, nn.length ? { formula: nn.map(z => `COUNTIF(${rg},$A$${kr(z)})`).join('+'), result: t.nights } : 0);
+    put(r, D + 6, { formula: `COUNTIF(${rg},"LV")`, result: lv }); put(r, D + 5, { formula: `COUNTBLANK(${rg})`, result: t.off }); });
+  c.shifts.forEach((s, j) => { const r = 4 + n + j; put(r, 1, shName(s.id, c) + ' on duty', { f: '#f1f3f5' }); A.C.forEach((q, d) => put(r, d + 2, { formula: `COUNTIF(${L(d + 2)}4:${L(d + 2)}${3 + n},$A$${kr(s)})`, result: q[P.S.findIndex(z => z && z.id === s.id)] }, { f: '#f1f3f5' })); });
+  c.shifts.forEach(s => { const r = kr(s); put(r, 1, k[s.id], { b: 1, f: col[s.id][0], c: col[s.id][1] }); ws.mergeCells(r, 2, r, 4); ws.getCell(r, 2).value = shName(s.id, c); put(r, 5, R.hours(s)); ws.mergeCells(r, 6, r, 9); ws.getCell(r, 6).value = s.start + ' to ' + s.end; });
+  ws.getCell(key - 1, 1).value = 'Shift key (hours in column E)'; ws.getCell(key - 1, 1).font = { name: 'Arial', size: 10, bold: true };
+  ws.getColumn(1).width = 24; for (let d = 0; d < D; d++) ws.getColumn(d + 2).width = 5; for (let j = 0; j < 5; j++) ws.getColumn(D + 2 + j).width = 8;
+  await give(file('xlsx'), new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+}
+
+/* ---------- taps and typing ---------- */
+let pool = [];
+const size = n => { n = Math.max(0, Math.min(60, n | 0)); while (C.staff.length > n) pool.push(C.staff.pop()); while (C.staff.length < n) C.staff.push(pool.pop() || { id: uid(), name: '', role: '', nights: false, hours: '' }); };
+const forget = id => C.special = C.special.filter(c => c.a !== id && c.b !== id && c.shift !== id && c.shift2 !== id);
+const tidy = () => { const ids = new Set([...C.staff, ...C.shifts].map(s => s.id)), g = new Set(['', '*', undefined, ...R.roles(C).map(q => 'r:' + q)]), ok = v => g.has(v) || ids.has(v); C.special = C.special.filter(c => ok(c.a) && ok(c.b) && ok(c.shift) && ok(c.shift2)); };
+let before = null;
+const act = {
+  next() { const e = Q[S.step].ok(); if (e) { $('#err').textContent = e; $('#err').scrollIntoView({ block: 'center' }); return; } tidy();
+    if (S.done) { const bad = Q.findIndex(q => q.ok()); if (bad >= 0) { S.step = bad; draw(); $('#err').textContent = Q[bad].ok(); return; } before = null; S.view = 'setup'; }
+    else if (S.step < Q.length - 1) S.step++; else { S.done = true; S.view = 'month'; const t = new Date(); S.ym = nextYm(t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'), 1); }
+    if (S.view === 'ask' && S.step === 1 && !C.shifts.length) act.addShift(); else draw(); },
+  back() { S.step--; draw(); }, toSetup() { if (before) S.cfg = before; before = null; S.view = 'setup'; draw(); },
+  edit(d) { before = copy(C); S.step = +d.i; S.view = 'ask'; draw(); }, tab(d) { S.view = d.v; draw(); }, open(d) { S.ym = d.v; S.view = 'rota'; draw(); },
+  fewer() { size(C.staff.length - 1); draw(true); }, more() { size(C.staff.length + 1); draw(true); }, drop(d) { C.staff = C.staff.filter(s => s.id !== d.id); forget(d.id); draw(true); },
+  addShift() { C.shifts.push({ id: uid(), name: '', start: '', end: '', night: false, extra: true }); draw(true); }, dropShift(d) { C.shifts = C.shifts.filter(s => s.id !== d.id); delete C.cover[d.id]; forget(d.id); draw(true); },
+  nAll() { C.staff.forEach(s => s.nights = true); draw(true); }, nNone() { C.staff.forEach(s => s.nights = false); draw(true); }, night(d) { const s = C.staff.find(q => q.id === d.id); s.nights = !s.nights; draw(true); },
+  must(d) { C.rules[d.k].must = !!d.v; draw(true); }, addSp() { C.special.push({ id: uid(), type: 'pair', a: '', b: '', day: '', shift: '', shift2: '', role: '', n: '', must: true }); draw(true); }, dropSp(d) { C.special = C.special.filter(c => c.id !== d.id); draw(true); }, spMust(d) { C.special.find(c => c.id === d.id).must = !!d.v; draw(true); },
+  ym(d) { S.ym = nextYm(S.ym, +d.v); draw(true); }, mode(d) { mode = d.v; draw(true); },
+  day(b) { const m = mo(), d = +b.d; if (mode === 'fix') { const f = (m.fix ||= {})[who] ||= {}; if (f[d] === pick) delete f[d]; else { f[d] = pick; ['leave', 'ask'].forEach(o => { if (m[o]?.[who]) m[o][who] = m[o][who].filter(q => q !== d); }); } }
+    else { const o = mode === 'leave' ? 'ask' : 'leave'; m[mode] ||= {}; const l = m[mode][who] ||= [], i = l.indexOf(d); i < 0 ? l.push(d) : l.splice(i, 1); if (m[o]?.[who]) m[o][who] = m[o][who].filter(q => q !== d); if (m.fix?.[who]) delete m.fix[who][d]; }
+    if (m.lock?.[who]) delete m.lock[who][d - 1]; draw(true); },
+  dropDay(b) { delete mo().days[b.d]; draw(true); }, pri(b) { C.focus[b.k] = +b.v; draw(true); }, wkd(b) { const d = +b.v, i = C.weekend.indexOf(d); i < 0 ? C.weekend.push(d) : C.weekend.splice(i, 1); draw(true); },
+  advise, use(b) { S.cfg = C = R.loosen(C, plan.ideas[b.i].fix); shut(); return make(); }, accept() { keepOld(); const { m, cfg, f } = plan; commit(m, cfg, f.P, f.X); S.months[S.ym] = m; S.view = 'rota'; shut(); draw(true); },
+  update() { return propose(copy(C), null, Math.max(1, +$('#from').value || 1), 'Updated rota'); }, fix() { return propose(mo().cfg, null, fromDay(), 'Suggested repair', true); },
+  cover(b) { coverSheet(+b.i, +b.d); }, takes(b) { setCells([[+b.i, +b.d, 'L'], [+b.t, +b.d, b.v]]); },
+  away(b) { return act.gone(+b.i, +b.d + 1, +b.d + 1); }, awayRange(b) { const a = +$('#aw1').value, z = +$('#aw2').value || a; if (!(a >= 1 && z >= a && z <= P.D)) return say('Check the two days.'); return act.gone(+b.i, a, z); },
+  gone(i, a, z) { const c = mo().cfg, id = c.staff[i].id; return propose(c, m => { m.leave ||= {}; const l = new Set(m.leave[id] || []); for (let d = a; d <= z; d++) { l.add(d); if (m.lock?.[id]) delete m.lock[id][d - 1]; if (m.fix?.[id]) delete m.fix[id][d]; } m.leave[id] = [...l]; }, Math.min(a, fromDay()), 'Cover for ' + esc(name(id, c))); },
+  host(b) { const r = HOST.file(out[0], out[1], b.v); shut(); if (r) say(r); },
+  make, undo() { const h = hist.pop(); if (h) { S.months[h[0]] = h[1]; S.ym = h[0]; draw(true); } },
+  cell(b) { cellSheet(+b.i, +b.d); }, put(b) { setCells([[+b.i, +b.d, b.v]]); }, person(b) { sheet(+b.i); }, shut, async copyOne(b) { const t = oneText(+b.i); try { if (HOST) HOST.copy(t); else await navigator.clipboard.writeText(t); say('Copied. Paste it into a message.'); } catch { say('Copying is blocked here.'); } shut(); },
+  xlsx: () => excel(), pdf, async png() { await give(file('png'), await blob(picture(), 'image/png')); },
+  backup() { return give('Rota backup.json', JSON.stringify(S)); }, restore() { $('#file').click(); },
+  wipe() { modal('<h2>Clear everything?</h2><p>This removes the team, the rules and every saved rota from this device. It cannot be undone.</p><div class="row"><button class="grow" data-a="shut">Keep it</button><button class="grow err" data-a="wiped">Clear everything</button></div>'); }, wiped() { S = blank(); hist = []; pool = []; shut(); draw(); }
+};
+document.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const slow = ['xlsx', 'pdf', 'png', 'backup'].includes(b.dataset.a); if (slow) b.disabled = true; try { await act[b.dataset.a](b.dataset); } catch (x) { say(slow ? 'The file could not be made: ' + x.message : 'Something went wrong: ' + x.message); } if (slow) b.disabled = false; });
+document.addEventListener('input', e => { const t = e.target, d = t.dataset, v = t.value, sh = d.id && C.shifts.find(s => s.id === d.id);
+  if (d.role) { C.staff.find(s => s.id === d.role).role = v.trim(); } else if (d.spn) C.special.find(c => c.id === d.spn).n = v; else if (d.hol) mo().days[d.d][d.hol] = v === '' ? 0 : +v;
+  else if (d.name) C.staff.find(s => s.id === d.name).name = v;
+  else if (d.sf && sh) { sh[d.sf] = t.type === 'checkbox' ? t.checked : v; if (d.sf === 'night') { sh.nightSet = 1; if (!sh.extraSet) sh.extra = !sh.night; } if (d.sf === 'extra') sh.extraSet = 1;
+    if ((d.sf === 'start' || d.sf === 'end') && ready(sh)) { $('#h-' + sh.id).textContent = R.hours(sh) + ' h'; if (!sh.nightSet) { sh.night = R.looksNight(sh); $('#k-' + sh.id).checked = sh.night; if (!sh.extraSet) sh.extra = !sh.night; } } }
+  else if (d.every) { C.cover[d.every] = Array(7).fill(v); WEEK.forEach(q => $(`#c-${d.every}-${q}`).value = v); }
+  else if (d.cover) { C.cover[d.cover][d.d] = v; $('#e-' + d.cover).value = C.cover[d.cover].every(q => q === v) ? v : ''; }
+  else if (d.own) C.staff.find(s => s.id === d.own).hours = v; else if (t.id === 'hours') C.hours = v;
+  else if (d.rule) { const r = C.rules[d.rule] ||= { must: true }, had = full(r.v); r.v = v; if (had !== full(v)) { draw(true); const n = $('#r-' + d.rule); n.focus(); } }
+  else return; if ($('#err')) $('#err').textContent = ''; save(); });
+document.addEventListener('change', async e => { const t = e.target, d = t.dataset;
+  if (t.id === 'n') { size(+t.value); draw(true); } else if (t.id === 'who') { who = t.value; draw(true); } else if (t.id === 'fixed') { pick = t.value; draw(true); }
+  else if (t.id === 'addDay' && t.value) { const o = (mo().days ||= {})[t.value] = {}; C.shifts.forEach(s => o[s.id] = +C.cover[s.id][R.wday(S.ym, +t.value)] || 0); draw(true); }
+  else if (d.sp) { C.special.find(c => c.id === d.id)[d.sp] = t.value; draw(true); }
+  else if (t.id === 'file' && t.files[0]) { try { const o = JSON.parse(await t.files[0].text()); if (!Array.isArray(o.cfg?.staff) || !Array.isArray(o.cfg?.shifts) || !o.months) throw 0; S = { ...blank(), ...o }; C = S.cfg; hist = []; if (S.done) S.view = 'setup'; draw(); say('Backup restored.'); } catch { say('That file is not a rota backup.'); } } });
+window.appBack = () => { if ($('#dlg').open) { if (!busy) shut(); return true; } if (S.view === 'ask') { if (S.done) { act.toSetup(); return true; } if (S.step) { act.back(); return true; } return false; } if (S.view !== 'rota' && mo().x) { S.view = 'rota'; draw(); return true; } return false; };
+$('#dlg').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+const start = d => { try { S = d?.S || { ...blank(), ...JSON.parse(disk.get() || '{}') }; } catch { S = d?.S || blank(); canSave = false; } if (S.view === 'ask' && S.done) S.view = 'setup'; draw(); };
+const hot = window.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>

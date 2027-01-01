@@ -1,0 +1,15 @@
+[versions]
+agp = "9.6.0"
+core = "1.16.0"
+testRunner = "1.6.2"
+testCore = "1.6.1"
+testJunit = "1.2.1"
+
+[libraries]
+androidx-core = { module = "androidx.core:core", version.ref = "core" }
+test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
+test-core = { module = "androidx.test:core", version.ref = "testCore" }
+test-junit = { module = "androidx.test.ext:junit", version.ref = "testJunit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
