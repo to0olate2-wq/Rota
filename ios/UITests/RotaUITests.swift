@@ -9,6 +9,10 @@ final class RotaUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    override func tearDown() {
+        if let run = testRun, !run.hasSucceeded { shot("FAILED-" + name.filter { $0.isLetter || $0.isNumber }) }
+    }
+
     private func open(_ state: String?) {
         app.launchEnvironment = state.map { ["ROTA_STATE": $0] } ?? [:]
         app.launch()
