@@ -125,8 +125,16 @@ final class RotaUITests: XCTestCase {
         XCTAssertTrue(ready, "the save screen never appeared")
         if save.exists, save.isHittable {
             save.tap()
-            wait(text("Saved"), 20, "saved message")
+            XCTAssertTrue(save.waitForNonExistence(timeout: 40), "the save screen stays open")
+            // open it again: the file must now be there
+            button("Save backup").tap()
+            wait(button("Save to device"), 20)
+            button("Save to device").tap()
+            wait(save, 60, "save screen again")
+            let files = app.cells.matching(NSPredicate(format: "label CONTAINS 'Rota backup'")).firstMatch
+            let there = files.waitForExistence(timeout: 30)
             shot("11-saved")
+            XCTAssertTrue(there, "the saved file is not in Files")
         }
     }
 }

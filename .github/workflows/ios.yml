@@ -8,6 +8,11 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iPhone, iPad]
     defaults:
       run:
         working-directory: ios
@@ -19,6 +24,7 @@ jobs:
           which xcodegen || brew install xcodegen
           xcodegen generate
       - name: App for a real iPhone, unsigned
+        if: matrix.kind == 'iPhone'
         run: |
           xcodebuild archive -quiet -project Rota.xcodeproj -scheme Rota -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Rota.xcarchive" \
@@ -28,11 +34,12 @@ jobs:
           ls Payload/Rota.app Payload/Rota.app/web
           zip -qry Rota-unsigned.ipa Payload
       - uses: actions/upload-artifact@v7
+        if: matrix.kind == 'iPhone'
         with:
           name: rota-iphone-ipa
           path: ios/Rota-unsigned.ipa
           if-no-files-found: error
-      - name: Use the app on an iPhone and an iPad
+      - name: Use the app on an ${{ matrix.kind }}
         run: |
           xcrun simctl list devices available
           pick() { xcrun simctl list devices available -j | python3 -c "
@@ -40,7 +47,7 @@ jobs:
           l=[([int(n) for n in m[1].split('-')],x['name'],x['udid']) for k,v in json.load(sys.stdin)['devices'].items() if (m:=re.search(r'iOS-(\d+(?:-\d+)*)$',k)) for x in v if x['name'].startswith(sys.argv[1])]
           print(sorted(l)[-1][2])" "$1"; }
           set -o pipefail
-          for kind in iPhone iPad; do
+          for kind in ${{ matrix.kind }}; do
             id=$(pick "$([ $kind = iPhone ] && echo "iPhone 17e" || echo "iPad Pro 11")")
             # one device at a time, fully started, or the slow build machine times out by itself
             xcrun simctl shutdown all; xcrun simctl bootstatus "$id" -b | tail -1
@@ -52,7 +59,7 @@ jobs:
       - name: Pictures
         if: always()
         run: |
-          for kind in iPhone iPad; do
+          for kind in ${{ matrix.kind }}; do
             [ -d "$RUNNER_TEMP/$kind.xcresult" ] || continue
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$kind.xcresult" --output-path "$RUNNER_TEMP/$kind"
             python3 - "$RUNNER_TEMP/$kind" "$kind" <<'PY'
