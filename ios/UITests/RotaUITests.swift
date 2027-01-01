@@ -90,9 +90,13 @@ final class RotaUITests: XCTestCase {
             let sheet = app.otherElements["ActivityListView"].firstMatch
             wait(sheet, 30, "share sheet for \(kind)")
             if kind == "Excel" { Thread.sleep(forTimeInterval: 2); shot("7-send") }
+            // newer iPhones have no close button here: people swipe the sheet down, or tap beside it on iPad
             if app.buttons["header.closeButton"].exists { app.buttons["header.closeButton"].tap() }
-            else if app.buttons["Close"].firstMatch.exists, app.buttons["Close"].firstMatch.isHittable { app.buttons["Close"].firstMatch.tap() }
-            else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+            else if UIDevice.current.userInterfaceIdiom == .pad { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+            else {
+                sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
+            }
             XCTAssertTrue(sheet.waitForNonExistence(timeout: 15), "share sheet stays open")
         }
 
