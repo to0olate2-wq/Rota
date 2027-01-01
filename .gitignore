@@ -3,3 +3,7 @@ build/
 local.properties
 *.jks
 *.keystore
+ios/*.xcodeproj
+ios/App/Info.plist
+ios/Payload
+*.ipa

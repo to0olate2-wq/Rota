@@ -1,12 +1,13 @@
 # Rota
 
-Staff rota maker for Android. Answer nine questions about a team, pick a month, get a fair rota.
+Staff rota maker for Android and iPhone. Answer nine questions about a team, pick a month, get a fair rota.
 Works offline, asks for no permissions, and keeps everything on the phone.
 
-- `web/` screens and `engine.js`, the scheduler. Shared with the browser version and a future iPhone app.
+- `web/` screens and `engine.js`, the scheduler. The same files run in both apps.
 - `app/` the Android app around it: storage, saving, sharing, back button.
+- `ios/` the iPhone and iPad app around it. `project.yml` makes the Xcode project with XcodeGen.
 - `webtest/` scheduler tests, judged by separate code: `node webtest/engine.test.js`
-- `.github/workflows/android.yml` builds the trial APK, then uses the app on an emulator.
+- `.github/workflows/android.yml` builds the trial APK, then uses the app on an emulator. `ios.yml` does the same for iPhone and iPad and makes an unsigned IPA.
 
 ## Rules for changes
 

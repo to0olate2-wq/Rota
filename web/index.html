@@ -15,7 +15,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.08;margin:0;letter-spacing:-.01em}
 h1{font-size:clamp(30px,8vw,42px)}h2{font-size:22px}h3{font-size:17px}p{margin:0}
 .soft{color:var(--soft)}.err{color:var(--red);font-weight:600}
-button,input,select{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}input,select{font-size:max(16px,1em)}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}button{-webkit-user-select:none;user-select:none}input[type=time]{-webkit-appearance:none;appearance:none}input::-webkit-date-and-time-value{text-align:left}
 input,select{height:46px;width:100%;border:1.5px solid var(--line);border-radius:6px;background:var(--card);padding:0 12px}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
 input::placeholder{color:var(--soft);opacity:.85}
@@ -297,7 +298,7 @@ async function give(filename, data) {
 }
 const file = ext => 'Rota ' + label(S.ym) + '.' + ext;
 function picture() {
-  load(); const m = mo(), c = m.cfg, k = codes(c), col = colours(c), D = P.D, n = c.staff.length, NW = 190, W = 44, SW = 66, RH = 40, top = 74, w = 40 + NW + D * W + 3 * SW, h = top + 48 + (n + c.shifts.length) * RH + 80, z = Math.min(2, 4000 / w);
+  load(); const m = mo(), c = m.cfg, k = codes(c), col = colours(c), D = P.D, n = c.staff.length, NW = 190, W = 44, SW = 66, RH = 40, top = 74, w = 40 + NW + D * W + 3 * SW, h = top + 48 + (n + c.shifts.length) * RH + 80, z = Math.min(2, 4000 / w, Math.sqrt(15e6 / (w * h)));
   const cv = document.createElement('canvas'); cv.width = w * z; cv.height = h * z; const g = cv.getContext('2d'); g.scale(z, z); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
   const tx = (t, x, y, o = {}) => { g.fillStyle = o.c || '#111'; g.font = (o.w || 500) + ' ' + (o.s || 15) + 'px Inter,system-ui,sans-serif'; g.textAlign = o.a || 'center'; g.fillText(t, x, y, o.m); }, box = (x, y, a, b, f) => { if (f) { g.fillStyle = f; g.fillRect(x, y, a, b); } g.strokeStyle = '#c3cbd1'; g.strokeRect(x, y, a, b); };
   tx('Rota, ' + label(S.ym), 20, 40, { s: 28, w: 700, a: 'left' }); let y = top; const x0 = 20 + NW;
@@ -385,6 +386,7 @@ document.addEventListener('change', async e => { const t = e.target, d = t.datas
   else if (t.id === 'addDay' && t.value) { const o = (mo().days ||= {})[t.value] = {}; C.shifts.forEach(s => o[s.id] = +C.cover[s.id][R.wday(S.ym, +t.value)] || 0); draw(true); }
   else if (d.sp) { C.special.find(c => c.id === d.id)[d.sp] = t.value; draw(true); }
   else if (t.id === 'file' && t.files[0]) { try { const o = JSON.parse(await t.files[0].text()); if (!Array.isArray(o.cfg?.staff) || !Array.isArray(o.cfg?.shifts) || !o.months) throw 0; S = { ...blank(), ...o }; C = S.cfg; hist = []; if (S.done) S.view = 'setup'; draw(); say('Backup restored.'); } catch { say('That file is not a rota backup.'); } } });
+window.appSay = say;
 window.appBack = () => { if ($('#dlg').open) { if (!busy) shut(); return true; } if (S.view === 'ask') { if (S.done) { act.toSetup(); return true; } if (S.step) { act.back(); return true; } return false; } if (S.view !== 'rota' && mo().x) { S.view = 'rota'; draw(); return true; } return false; };
 $('#dlg').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
 const start = d => { try { S = d?.S || { ...blank(), ...JSON.parse(disk.get() || '{}') }; } catch { S = d?.S || blank(); canSave = false; } if (S.view === 'ask' && S.done) S.view = 'setup'; draw(); };

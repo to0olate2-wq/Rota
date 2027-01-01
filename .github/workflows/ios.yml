@@ -1,0 +1,66 @@
+name: ios
+on:
+  push:
+    paths: ['ios/**', 'web/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: App for a real iPhone, unsigned
+        run: |
+          xcodebuild archive -quiet -project Rota.xcodeproj -scheme Rota -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Rota.xcarchive" \
+            CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/Rota.xcarchive/Products/Applications/Rota.app" Payload/
+          ls Payload/Rota.app Payload/Rota.app/web
+          zip -qry Rota-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rota-iphone-ipa
+          path: ios/Rota-unsigned.ipa
+          if-no-files-found: error
+      - name: Use the app on an iPhone and an iPad
+        run: |
+          xcrun simctl list devices available
+          pick() { xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          l=[(k.split('iOS-')[1].replace('-','.'),x['name'],x['udid']) for k,v in d.items() if 'iOS-' in k for x in v if x['name'].startswith(sys.argv[1])]
+          l.sort(key=lambda x:[int(n) for n in x[0].split('.')]); print(l[-1][2])" "$1"; }
+          set -o pipefail
+          for kind in iPhone iPad; do
+            xcodebuild test -project Rota.xcodeproj -scheme Rota -destination "id=$(pick $kind)" \
+              -resultBundlePath "$RUNNER_TEMP/$kind.xcresult" -derivedDataPath "$RUNNER_TEMP/dd" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|Test Case|ROTA-TIME|Executed|failed|TEST" || touch "$RUNNER_TEMP/failed"
+          done
+          test ! -e "$RUNNER_TEMP/failed"
+      - name: Pictures
+        if: always()
+        run: |
+          for kind in iPhone iPad; do
+            [ -d "$RUNNER_TEMP/$kind.xcresult" ] || continue
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$kind.xcresult" --output-path "$RUNNER_TEMP/$kind"
+            python3 - "$RUNNER_TEMP/$kind" "$kind" <<'PY'
+          import json,sys,os,subprocess,base64
+          d,kind=sys.argv[1:]
+          for t in json.load(open(d+'/manifest.json')):
+              for a in t['attachments']:
+                  n=a.get('suggestedHumanReadableName') or a['exportedFileName']; f=os.path.join(d,a['exportedFileName'])
+                  if not f.lower().endswith(('.png','.jpg','.jpeg','.heic')): continue
+                  subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','60','-Z','1000',f,'--out','/tmp/o.jpg'],capture_output=True)
+                  print('PICTURE',kind,n.split('_')[0].replace(' ','-'),base64.b64encode(open('/tmp/o.jpg','rb').read()).decode())
+          PY
+          done
