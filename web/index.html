@@ -77,7 +77,7 @@ footer .tab{flex:1;border:0;background:none;padding:0;color:var(--soft)}footer .
 .sum{width:100%;border-collapse:collapse;font-size:15px}.sum th,.sum td{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}.sum th:first-child,.sum td:first-child{text-align:left;overflow-wrap:anywhere}.sum thead{color:var(--soft);font-size:14px}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}.key b{display:inline-block;min-width:30px;padding:2px 6px;border-radius:3px;text-align:center;margin-right:6px}
 dialog{border:0;border-radius:10px;background:var(--card);color:var(--ink);width:min(420px,calc(100vw - 32px));padding:20px;max-height:88vh;overflow:auto}dialog::backdrop{background:#000a}
-dialog>div{display:grid;gap:12px}dialog .pick{display:grid;gap:8px}.opt{display:grid;grid-template-columns:44px 1fr;gap:2px 12px;text-align:left;padding:8px 12px 8px 8px;align-items:center}.opt b{grid-row:1/3;height:40px;border-radius:5px;display:grid;place-items:center;background:var(--off)}.opt small{font-size:14px;font-weight:400;color:var(--soft);line-height:1.35}.opt small.err{color:var(--red);font-weight:600}.opt span{line-height:1.25}
+dialog:focus{outline:none}dialog>div{display:grid;gap:12px}dialog .pick{display:grid;gap:8px}.opt{display:grid;grid-template-columns:44px 1fr;gap:2px 12px;text-align:left;padding:8px 12px 8px 8px;align-items:center}.opt b{grid-row:1/3;height:40px;border-radius:5px;display:grid;place-items:center;background:var(--off)}.opt small{font-size:14px;font-weight:400;color:var(--soft);line-height:1.35}.opt small.err{color:var(--red);font-weight:600}.opt span{line-height:1.25}
 .moves{display:grid;gap:0;max-height:44vh;overflow:auto;margin:0;padding:0;list-style:none}.moves li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.moves b{display:block}
 .mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:13px}.mini span{border-radius:4px;padding:3px 0 5px;background:var(--off)}.mini b{display:block;font-size:15px;min-height:22px}
 progress{width:100%;height:12px;accent-color:var(--red)}
@@ -86,7 +86,7 @@ progress{width:100%;height:12px;accent-color:var(--red)}
 <header><div><b id="top">Rota maker</b><div id="steps" aria-hidden="true"></div></div></header>
 <main id="main"><div id="view"></div></main>
 <footer><div id="bar"></div></footer>
-<dialog id="dlg"><div></div></dialog>
+<dialog id="dlg" tabindex="-1"><div></div></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script src="engine.js"></script>
@@ -224,7 +224,7 @@ const saved = () => { const l = Object.keys(S.months).filter(k => S.months[k].x)
 function load() { const m = mo(); P = R.prep(m.cfg, S.ym, S.months); X = R.unpack(P, m.x); A = R.audit(P, X); }
 
 /* ---------- making and editing ---------- */
-const modal = html => { $('#dlg>div').innerHTML = html; if (!$('#dlg').open) $('#dlg').showModal(); };
+const modal = html => { $('#dlg>div').innerHTML = html; if (!$('#dlg').open) $('#dlg').showModal(); $('#dlg').focus(); $('#dlg').scrollTop = 0; };
 const shut = () => $('#dlg').close();
 let busy = false, pick = '';
 const stamp = (c, m, old) => JSON.stringify(old ? [c, m.asked || []] : [c, [m.leave, m.ask, m.fix, m.days].map(q => tidyMap(q))]);
