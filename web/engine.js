@@ -156,8 +156,8 @@
 
   function attempt(P, ms, now) {
     const { n, D, S, K } = P, rnd = m => Math.random() * m | 0;
-    const X = P.tail.map((t, s) => t.concat(P.fix[s].map((v, d) => { if (v !== null) return v; const a = P.anchor ? P.anchor[s][H + d] : 0; return a && P.allow[s][a] && P.runs[d][a] ? a : 0; })));
-    const hot = P.anchor ? 22 : 80;
+    const X = P.tail.map((t, s) => t.concat(P.fix[s].map((v, d) => { if (v !== null) return v; const a = P.start ? P.start[s][H + d] : P.anchor ? P.anchor[s][H + d] : 0; return a && P.allow[s][a] && P.runs[d][a] ? a : 0; })));
+    const hot = P.heat || (P.anchor ? 22 : 80);
     const C = []; for (let d = 0; d < D; d++) { C.push(new Array(S.length).fill(0)); for (let s = 0; s < n; s++) C[d][X[s][H + d]]++; }
     const rc = X.map((r, s) => rowCost(P, s, r)), dc = C.map((c, d) => dayCost(P, d, c) + groupCost(P, d, X));
     let cost = rc.reduce((a, b) => a + b, 0) + dc.reduce((a, b) => a + b, 0), best = cost, bestX = X.map(r => r.slice());
@@ -265,10 +265,17 @@
 
   // Put a finished month right again while moving as few shifts as possible.
   async function repair(cfg, ym, months, X, from, opt = {}) {
-    const P = prep(cfg, ym, months, { anchor: X, from, keep: 24 }), w = await solve(P, { tries: 2, ...opt });
-    // undo every change that turns out not to be needed
-    let Y = w.X, A = audit(P, Y); const score = A => A.list.reduce((a, v) => a + (v.must ? 400 : 30), 0);
-    for (const c of diff(P, X, Y)) { if (P.fix[c.s][c.d - 1] !== null) continue; const Z = Y.map(r => r.slice()); Z[c.s][H + c.d - 1] = c.a; const B = audit(P, Z); if (score(B) <= score(A) && Math.abs(B.stats[c.s].hours - P.goal[c.s]) <= Math.abs(A.stats[c.s].hours - P.goal[c.s]) + .01) { Y = Z; A = B; } }
+    const P = prep(cfg, ym, months, { anchor: X, from, keep: 24 }), first = await solve(P, { tries: 2, ...opt, progress: opt.progress && (f => opt.progress(f * .5, 0)) });
+    // A gentle search keeps people in place. If a must rule is still broken, search wider before giving up.
+    let w = first;
+    for (let k = 0; k < 4 && musts(audit(P, w.X)); k++) { P.heat = [60, 140, 90, 200][k]; const z = await solve(P, { ...opt, tries: 1, progress: opt.progress && (f => opt.progress(.5 + (k + f) / 8, 0)) }); if (z.cost < w.cost) w = z; }
+    // A wide search also moves people it did not need to. Pull the answer back towards the rota people already have.
+    const far = Y => diff(P, X, Y).length;
+    if (w !== first) for (const k of [60, 90]) { P.keep = k; P.start = w.X; P.heat = 45; const z = await solve(P, { ...opt, tries: 1, progress: null }); if (musts(audit(P, z.X)) <= musts(audit(P, w.X)) && far(z.X) < far(w.X)) w = z; }
+    // Then undo, one by one and in same-day pairs, every change that turns out not to be needed.
+    let Y = w.X, A = audit(P, Y), again = true; const score = A => A.list.reduce((a, v) => a + (v.must ? 400 : 30), 0), gap = (A, s) => Math.abs(A.stats[s].hours - P.goal[s]);
+    const back = cs => { const Z = Y.map(r => r.slice()); cs.forEach(c => Z[c.s][H + c.d - 1] = c.a); const B = audit(P, Z), who = [...new Set(cs.map(c => c.s))]; if (score(B) > score(A) || who.some(s => gap(B, s) > Math.max(gap(A, s), P.avg) + .01)) return false; Y = Z; A = B; return true; };
+    while (again) { again = false; const ch = diff(P, X, Y).filter(c => P.fix[c.s][c.d - 1] === null); for (const c of ch) if (back([c])) { again = true; break; } if (!again) pairs: for (const c of ch) for (const e of ch) if (e.d === c.d && e.s > c.s && back([c, e])) { again = true; break pairs; } }
     return { P, X: Y, A, changes: diff(P, X, Y) };
   }
 

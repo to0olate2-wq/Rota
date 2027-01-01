@@ -45,6 +45,10 @@ jobs:
 
   emulator:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 36]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -61,12 +65,21 @@ jobs:
       - name: Use the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: gradle connectedDebugAndroidTest
+          script: |
+            gradle connectedDebugAndroidTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n app.falak.rota.trial/app.falak.rota.MainActivity
+            sleep 12
+            adb exec-out screencap -p > screen.png
+            adb logcat -d -s RotaTest Rota AndroidRuntime > log.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: emulator-report
-          path: app/build/reports/androidTests
+          name: emulator-${{ matrix.api }}
+          path: |
+            screen.png
+            log.txt
+            app/build/reports/androidTests
